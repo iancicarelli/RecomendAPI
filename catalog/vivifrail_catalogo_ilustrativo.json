@@ -1,0 +1,412 @@
+{
+  "name": "Catálogo ilustrativo de ejercicios (RecomendAPI)",
+  "notice": "Catálogo ILUSTRATIVO creado para el prototipo; no es el catálogo oficial de Vivifrail. No ha sido validado por profesionales de la salud.",
+  "assumptions": "Minutos por sesión, sesiones por semana y rotación de ejercicios son supuestos del prototipo (R4–R6 de la rama main).",
+  "max_sessions_per_week": 5,
+  "items_per_component": 2,
+  "components": {
+    "fuerza": "Fuerza",
+    "equilibrio": "Equilibrio",
+    "marcha": "Marcha",
+    "aerobico": "Aeróbico",
+    "flexibilidad": "Flexibilidad"
+  },
+  "conditions": {
+    "dolor_rodilla": {
+      "label": "Dolor de rodilla"
+    },
+    "dolor_cadera": {
+      "label": "Dolor de cadera"
+    },
+    "dolor_hombro": {
+      "label": "Dolor de hombro"
+    },
+    "dolor_espalda": {
+      "label": "Dolor de espalda"
+    },
+    "mala_calidad_aire": {
+      "label": "Hoy hay mala calidad del aire en su ciudad",
+      "warning": "Episodio de mala calidad del aire: solo ejercicios en interior."
+    },
+    "deterioro_cognitivo": {
+      "label": "Tiene deterioro cognitivo diagnosticado",
+      "warning": "Deterioro cognitivo: se recomienda realizar las sesiones acompañado."
+    }
+  },
+  "plans": {
+    "A": {
+      "level": "A",
+      "components": [
+        "fuerza",
+        "equilibrio",
+        "flexibilidad"
+      ],
+      "minutes": [
+        30,
+        45
+      ]
+    },
+    "B": {
+      "level": "B",
+      "components": [
+        "fuerza",
+        "equilibrio",
+        "marcha",
+        "flexibilidad"
+      ],
+      "minutes": [
+        45,
+        60
+      ]
+    },
+    "C": {
+      "level": "C",
+      "components": [
+        "fuerza",
+        "equilibrio",
+        "marcha",
+        "aerobico",
+        "flexibilidad"
+      ],
+      "minutes": [
+        45,
+        60
+      ]
+    },
+    "D": {
+      "level": "D",
+      "components": [
+        "fuerza",
+        "equilibrio",
+        "marcha",
+        "aerobico",
+        "flexibilidad"
+      ],
+      "minutes": [
+        45,
+        60
+      ]
+    },
+    "B+": {
+      "level": "B",
+      "components": [
+        "fuerza",
+        "equilibrio",
+        "marcha",
+        "flexibilidad"
+      ],
+      "minutes": [
+        45,
+        60
+      ]
+    },
+    "C+": {
+      "level": "C",
+      "components": [
+        "fuerza",
+        "equilibrio",
+        "marcha",
+        "aerobico",
+        "flexibilidad"
+      ],
+      "minutes": [
+        45,
+        60
+      ]
+    }
+  },
+  "exercises": [
+    {
+      "id": "F01",
+      "name": "Sentarse y levantarse de la silla",
+      "component": "fuerza",
+      "levels": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "location": "interior",
+      "avoid_if": [
+        "dolor_rodilla",
+        "dolor_cadera"
+      ]
+    },
+    {
+      "id": "F02",
+      "name": "Elevación de talones apoyado en silla",
+      "component": "fuerza",
+      "levels": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "location": "interior",
+      "avoid_if": []
+    },
+    {
+      "id": "F03",
+      "name": "Extensión de rodilla sentado",
+      "component": "fuerza",
+      "levels": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "location": "interior",
+      "avoid_if": [
+        "dolor_rodilla"
+      ]
+    },
+    {
+      "id": "F04",
+      "name": "Flexión de codo con botella de agua",
+      "component": "fuerza",
+      "levels": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "location": "interior",
+      "avoid_if": []
+    },
+    {
+      "id": "F05",
+      "name": "Empuje contra la pared",
+      "component": "fuerza",
+      "levels": [
+        "B",
+        "C",
+        "D"
+      ],
+      "location": "interior",
+      "avoid_if": [
+        "dolor_hombro"
+      ]
+    },
+    {
+      "id": "F06",
+      "name": "Media sentadilla con apoyo",
+      "component": "fuerza",
+      "levels": [
+        "C",
+        "D"
+      ],
+      "location": "interior",
+      "avoid_if": [
+        "dolor_rodilla",
+        "dolor_espalda"
+      ]
+    },
+    {
+      "id": "E01",
+      "name": "Apoyo en un pie con ayuda de silla",
+      "component": "equilibrio",
+      "levels": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "location": "interior",
+      "avoid_if": [
+        "dolor_cadera"
+      ]
+    },
+    {
+      "id": "E02",
+      "name": "Pies en tándem sostenido",
+      "component": "equilibrio",
+      "levels": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "location": "interior",
+      "avoid_if": []
+    },
+    {
+      "id": "E03",
+      "name": "Transferencia de peso lateral",
+      "component": "equilibrio",
+      "levels": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "location": "interior",
+      "avoid_if": []
+    },
+    {
+      "id": "E04",
+      "name": "Caminar talón-punta en línea",
+      "component": "equilibrio",
+      "levels": [
+        "B",
+        "C",
+        "D"
+      ],
+      "location": "interior",
+      "avoid_if": [
+        "dolor_rodilla"
+      ]
+    },
+    {
+      "id": "E05",
+      "name": "Alcance funcional hacia adelante",
+      "component": "equilibrio",
+      "levels": [
+        "C",
+        "D"
+      ],
+      "location": "interior",
+      "avoid_if": [
+        "dolor_espalda"
+      ]
+    },
+    {
+      "id": "M01",
+      "name": "Marcha en el lugar",
+      "component": "marcha",
+      "levels": [
+        "B",
+        "C",
+        "D"
+      ],
+      "location": "interior",
+      "avoid_if": [
+        "dolor_rodilla"
+      ]
+    },
+    {
+      "id": "M02",
+      "name": "Caminata por pasillo con giros",
+      "component": "marcha",
+      "levels": [
+        "B",
+        "C",
+        "D"
+      ],
+      "location": "interior",
+      "avoid_if": []
+    },
+    {
+      "id": "M03",
+      "name": "Caminata al aire libre a ritmo cómodo",
+      "component": "marcha",
+      "levels": [
+        "B",
+        "C",
+        "D"
+      ],
+      "location": "exterior",
+      "avoid_if": [
+        "dolor_cadera",
+        "mala_calidad_aire"
+      ]
+    },
+    {
+      "id": "M04",
+      "name": "Caminata con cambios de dirección",
+      "component": "marcha",
+      "levels": [
+        "C",
+        "D"
+      ],
+      "location": "exterior",
+      "avoid_if": [
+        "dolor_rodilla",
+        "mala_calidad_aire"
+      ]
+    },
+    {
+      "id": "A01",
+      "name": "Caminata rápida al aire libre",
+      "component": "aerobico",
+      "levels": [
+        "C",
+        "D"
+      ],
+      "location": "exterior",
+      "avoid_if": [
+        "dolor_rodilla",
+        "dolor_cadera",
+        "mala_calidad_aire"
+      ]
+    },
+    {
+      "id": "A02",
+      "name": "Pedaleo sentado (pedalera)",
+      "component": "aerobico",
+      "levels": [
+        "C",
+        "D"
+      ],
+      "location": "interior",
+      "avoid_if": [
+        "dolor_rodilla"
+      ]
+    },
+    {
+      "id": "A03",
+      "name": "Baile suave con música",
+      "component": "aerobico",
+      "levels": [
+        "C",
+        "D"
+      ],
+      "location": "interior",
+      "avoid_if": [
+        "dolor_espalda"
+      ]
+    },
+    {
+      "id": "X01",
+      "name": "Estiramiento de pantorrillas en pared",
+      "component": "flexibilidad",
+      "levels": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "location": "interior",
+      "avoid_if": []
+    },
+    {
+      "id": "X02",
+      "name": "Estiramiento de hombros cruzando el brazo",
+      "component": "flexibilidad",
+      "levels": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "location": "interior",
+      "avoid_if": [
+        "dolor_hombro"
+      ]
+    },
+    {
+      "id": "X03",
+      "name": "Estiramiento de isquiotibiales sentado",
+      "component": "flexibilidad",
+      "levels": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "location": "interior",
+      "avoid_if": [
+        "dolor_espalda"
+      ]
+    }
+  ]
+}

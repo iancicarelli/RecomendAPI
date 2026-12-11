@@ -33,6 +33,7 @@ class Settings:
     stt_language: str = "es"
     max_clarifications: int = 2
     max_what_if: int = 5
+    catalog_file: Path | None = ROOT_DIR / "catalog" / "vivifrail_catalogo_ilustrativo.json"
 
     @property
     def llm_api_key(self) -> str:
@@ -116,4 +117,13 @@ def load_settings(
         stt_language=get("STT_LANGUAGE", defaults.stt_language),
         max_clarifications=_as_int("MAX_CLARIFICATIONS", get("MAX_CLARIFICATIONS", "2"), 0),
         max_what_if=_as_int("MAX_WHAT_IF", get("MAX_WHAT_IF", "5"), 0),
+        catalog_file=_catalog_path(get("CATALOG_FILE", str(defaults.catalog_file))),
     )
+
+
+def _catalog_path(value: str) -> Path | None:
+    """Catálogo del plan semanal. "off" lo desactiva."""
+    if value.strip().lower() == "off":
+        return None
+    path = Path(value)
+    return path if path.is_absolute() else ROOT_DIR / path

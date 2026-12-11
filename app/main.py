@@ -5,27 +5,35 @@ confirmadas y el servidor vuelve a recorrer el árbol en cada llamada.
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
-from . import interview, recommender
+from . import counterfactual, interview, recommender
 from .config import Settings, load_settings
 from .llm import LLMClient, LLMUnavailableError, create_llm
+from .plan import Catalog, PlanInput, build_plan
 from .sessions import SessionStore, build_record
+from .speech import SpeechUnavailableError, Transcriber, TranscriptionError
 from .tree import TreeEngine, load_tree
 from .tree.engine import INVALID_VALUE, NEEDS_ANSWER
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 LLM_DOWN = "No fue posible contactar al servicio de lenguaje"
+SPEECH_DOWN = "La entrada por voz no está instalada en este equipo"
+MAX_AUDIO_BYTES = 10 * 1024 * 1024
+AUDIO_SUFFIXES = {"audio/webm": ".webm", "audio/ogg": ".ogg", "audio/wav": ".wav",
+                  "audio/x-wav": ".wav", "audio/mpeg": ".mp3", "audio/mp4": ".m4a"}
 
 app = FastAPI(
     title="RecomendAPI",
-    description="Prototipo exploratorio: un árbol PMML de Vivifrail decide y un LLM interpreta y redacta.",
+    description="Prototipo exploratorio: un árbol PMML decide y un LLM interpreta y redacta.",
     version="0.2.0-dev",
 )
 
@@ -60,6 +68,28 @@ def get_store() -> SessionStore:
     return SessionStore()
 
 
+@lru_cache(maxsize=1)
+def _catalog() -> Catalog | None:
+    path = get_settings().catalog_file
+    return Catalog.from_file(path) if path is not None else None
+
+
+def get_catalog() -> Catalog | None:
+    """Catálogo del plan semanal, validado al cargarlo; None si está desactivado."""
+    return _catalog()
+
+
+@lru_cache(maxsize=1)
+def _transcriber() -> Transcriber:
+    settings = get_settings()
+    return Transcriber(settings.stt_model, settings.stt_language)
+
+
+def get_transcriber() -> Transcriber:
+    """Transcriptor local. El modelo se carga recién en la primera transcripción."""
+    return _transcriber()
+
+
 @app.exception_handler(LLMUnavailableError)
 async def llm_unavailable(_: Request, exc: LLMUnavailableError):
     return JSONResponse(status_code=503, content={"detail": LLM_DOWN})
@@ -89,10 +119,29 @@ class InterpretRequest(BaseModel):
     clarifications: list[Clarification] = Field(default_factory=list, max_length=10)
 
 
+class PlanInputIn(BaseModel):
+    days_per_week: int = Field(ge=1, le=7)
+    minutes_per_session: int = Field(ge=5, le=240)
+    conditions: list[str] = Field(default_factory=list, max_length=30)
+
+
 class RecommendRequest(BaseModel):
     answers: Answers = Field(default_factory=dict)
+    plan_input: PlanInputIn | None = None
     conversation: list[dict[str, Any]] = Field(default_factory=list, max_length=200)
     input_modalities: dict[str, Literal["text", "speech"]] = Field(default_factory=dict)
+
+
+class WhatIfExtractRequest(BaseModel):
+    answers: Answers = Field(default_factory=dict)
+    text: str = Field(min_length=1, max_length=2000)
+
+
+class WhatIfRequest(BaseModel):
+    answers: Answers = Field(default_factory=dict)
+    changes: dict[str, str] = Field(min_length=1)
+    text: str = Field(default="", max_length=2000)
+    session_id: str | None = Field(default=None, max_length=64)
 
 
 # ---------------------------------------------------------------- utilidades
@@ -133,6 +182,8 @@ def meta(
     settings: Settings = Depends(get_settings),
     engine: TreeEngine = Depends(get_tree),
     llm: LLMClient | None = Depends(get_llm),
+    transcriber: Transcriber = Depends(get_transcriber),
+    catalog: Catalog | None = Depends(get_catalog),
 ):
     return {
         "tree": engine.summary(),
@@ -141,8 +192,9 @@ def meta(
             "model": settings.llm_model,
             "available": llm is not None,
         },
-        "speech": {"available": False},
+        "speech": {"available": transcriber.available(), "language": settings.stt_language},
         "counterfactuals": settings.counterfactuals,
+        "plan": {"available": catalog is not None, **(catalog.summary() if catalog else {})},
     }
 
 
@@ -183,6 +235,7 @@ def recommend(
     llm: LLMClient | None = Depends(get_llm),
     settings: Settings = Depends(get_settings),
     store: SessionStore = Depends(get_store),
+    catalog: Catalog | None = Depends(get_catalog),
 ):
     # El servidor vuelve a recorrer el árbol: el cliente no puede inyectar una decisión.
     result = traverse_or_422(engine, body.answers)
@@ -195,7 +248,23 @@ def recommend(
         if name not in engine.get_fields_info():
             raise HTTPException(422, f"El árbol no pregunta por el campo '{name}'")
 
+    plan = None
+    if catalog is not None and body.plan_input is not None and result.get("decision"):
+        data = body.plan_input
+        try:
+            plan = build_plan(
+                catalog,
+                result["decision"],
+                PlanInput(data.days_per_week, data.minutes_per_session, tuple(data.conditions)),
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+
     text, source = recommender.recommend(llm, engine, result)
+    values, evidence = split_answers(engine, body.answers)
+    sensitivity = (
+        counterfactual.sensitivity(engine, values, evidence) if settings.counterfactuals else None
+    )
     record = build_record(
         tree_summary=engine.summary(),
         result=result,
@@ -205,17 +274,108 @@ def recommend(
         modalities=dict(body.input_modalities),
         llm_provider=settings.llm_provider,
         llm_model=llm.model if llm is not None else None,
+        counterfactuals={"sensitivity": sensitivity} if sensitivity is not None else None,
+        plan=plan,
     )
     try:
         session_id = store.save(record)
     except OSError:
         session_id = None
-    return {
+    response = {
         "result": result,
         "recommendation": text,
         "recommendation_source": source,
         "session_id": session_id,
     }
+    if sensitivity is not None:
+        response["sensitivity"] = sensitivity
+    if plan is not None:
+        response["plan"] = plan
+    return response
+
+
+def require_counterfactuals(settings: Settings = Depends(get_settings)) -> Settings:
+    if not settings.counterfactuals:
+        raise HTTPException(404, "Los contrafactuales están desactivados (COUNTERFACTUALS=off)")
+    return settings
+
+
+@app.post("/api/whatif/extract")
+def whatif_extract(
+    body: WhatIfExtractRequest,
+    _: Settings = Depends(require_counterfactuals),
+    engine: TreeEngine = Depends(get_tree),
+    llm: LLMClient | None = Depends(get_llm),
+):
+    values, evidence = split_answers(engine, body.answers)
+    if llm is None:
+        raise HTTPException(503, LLM_DOWN)
+    return counterfactual.extract_whatif(llm, engine, values, evidence, body.text)
+
+
+@app.post("/api/whatif")
+def whatif(
+    body: WhatIfRequest,
+    settings: Settings = Depends(require_counterfactuals),
+    engine: TreeEngine = Depends(get_tree),
+    llm: LLMClient | None = Depends(get_llm),
+    store: SessionStore = Depends(get_store),
+):
+    values, evidence = split_answers(engine, body.answers)
+    changes, _ = split_answers(engine, dict(body.changes))
+
+    session = None
+    if body.session_id:
+        try:
+            session = store.load(body.session_id)
+        except ValueError:
+            raise HTTPException(422, "Identificador de sesión inválido") from None
+        except FileNotFoundError:
+            raise HTTPException(404, "No existe esa sesión") from None
+        if len(session.get("what_if", [])) >= settings.max_what_if:
+            raise HTTPException(
+                429, f"Se alcanzó el máximo de {settings.max_what_if} preguntas hipotéticas por sesión"
+            )
+
+    result = counterfactual.what_if(llm, engine, values, evidence, changes, body.text)
+    if session is not None and result.get("needs_answer") is None:
+        session.setdefault("what_if", []).append({
+            "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "text": body.text,
+            "changes": changes,
+            "decision_before": result["before"].get("decision"),
+            "decision_after": result["after"].get("decision"),
+            "narration": result["narration"],
+            "source": result["source"],
+            "fidelity": result.get("fidelity"),
+        })
+        store.save(session)
+    return result
+
+
+@app.post("/api/transcribe")
+async def transcribe(
+    audio: UploadFile = File(...),
+    transcriber: Transcriber = Depends(get_transcriber),
+):
+    """Transcribe el audio en este equipo. El texto vuelve a la persona para que lo revise."""
+    if not transcriber.available():
+        raise HTTPException(503, SPEECH_DOWN)
+    content_type = (audio.content_type or "").split(";")[0].strip().lower()
+    if content_type not in AUDIO_SUFFIXES:
+        raise HTTPException(415, f"Formato de audio no admitido: {content_type or 'desconocido'}")
+    data = await audio.read(MAX_AUDIO_BYTES + 1)
+    if len(data) > MAX_AUDIO_BYTES:
+        raise HTTPException(413, "La grabación es demasiado larga")
+    if not data:
+        raise HTTPException(422, "La grabación está vacía")
+    try:
+        # La transcripción usa CPU: se ejecuta fuera del bucle de eventos.
+        return await run_in_threadpool(transcriber.transcribe, data, AUDIO_SUFFIXES[content_type])
+    except SpeechUnavailableError:
+        raise HTTPException(503, SPEECH_DOWN) from None
+    except TranscriptionError:
+        raise HTTPException(422, "No fue posible transcribir el audio. Intente grabar de nuevo.") from None
 
 
 @app.get("/")

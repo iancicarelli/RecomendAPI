@@ -71,10 +71,10 @@ Qué es de Vivifrail y qué es supuesto: los pasaportes A–D y B+/C+, el SPPB, 
 | D2 | Cliente LLM intercambiable (OpenRouter/Gemini) con reintentos | ✅ |
 | D3 | Entrevista por la API | ✅ |
 | D4 | Recomendación y sesión trazable | ✅ |
-| D5 | Explicabilidad contrafactual | ⏳ |
-| D6 | Interfaz web conversacional | ⏳ |
-| D7 | Entrada por voz local (faster-whisper) | ⏳ |
-| D8 | (opcional) Plan semanal desde el catálogo | ⏳ |
+| D5 | Explicabilidad contrafactual | ✅ |
+| D6 | Interfaz web conversacional | ✅ |
+| D7 | Entrada por voz local (faster-whisper) | ✅ |
+| D8 | (opcional) Plan semanal desde el catálogo | ✅ |
 | D9 | Documentación y comparación con `main` | ⏳ |
 
 El detalle de cada hito está en [`docs/develop/especificacion_develop.md`](docs/develop/especificacion_develop.md).
@@ -98,6 +98,8 @@ uvicorn app.main:app --reload
 | `PMML_FILE` | `tree/vivifrail_sppb_v1.pmml` | Árbol activo |
 | `COUNTERFACTUALS` | `on` | Sensibilidad y "¿qué pasaría si…?" |
 | `STT_MODEL`, `STT_LANGUAGE` | `small`, `es` | Voz local |
+| `CATALOG_FILE` | `catalog/vivifrail_catalogo_ilustrativo.json` | Catálogo del plan semanal (`off` lo desactiva) |
+| `MAX_CLARIFICATIONS`, `MAX_WHAT_IF` | `2`, `5` | Aclaraciones por pregunta; hipótesis por sesión |
 
 ## Privacidad y uso
 

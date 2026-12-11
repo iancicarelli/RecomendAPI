@@ -46,6 +46,7 @@ def build_record(
     llm_provider: str,
     llm_model: str | None,
     counterfactuals: Any = None,
+    plan: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     path = result.get("path", [])
     return {
@@ -61,6 +62,7 @@ def build_record(
         "conversation": conversation,
         "recommendation": recommendation,
         "recommendation_source": recommendation_source,
+        "plan": plan,
         "counterfactuals": counterfactuals,
         "what_if": [],
         "input": {s["input_field"]: modalities.get(s["input_field"], "text") for s in path},

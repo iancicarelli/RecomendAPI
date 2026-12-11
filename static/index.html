@@ -3,24 +3,757 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>RecomendAPI (en construcción)</title>
+  <title>RecomendAPI</title>
   <style>
-    body { font-family: system-ui, sans-serif; font-size: 1.25rem; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5; }
-    .aviso { background: #fff4d6; border-left: 6px solid #c98a00; padding: 1rem; }
-    code { font-size: 1rem; }
+    :root {
+      --texto: #1b1b1b; --fondo: #fbfaf7; --tarjeta: #ffffff; --borde: #c9c4b8;
+      --primario: #1f5c99; --primario-oscuro: #17466f; --aviso: #fff4d6; --aviso-borde: #b07a00;
+      --ok: #e7f3ea; --ok-borde: #2e7d4f; --suave: #555048;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--fondo); color: var(--texto);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 1.3rem; line-height: 1.55;
+    }
+    main { max-width: 44rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
+    h1 { font-size: 1.9rem; margin: 0 0 .5rem; }
+    h2 { font-size: 1.6rem; line-height: 1.35; margin: .25rem 0 1rem; }
+    h3 { font-size: 1.3rem; margin: 2rem 0 .5rem; }
+    .aviso { background: var(--aviso); border-left: 6px solid var(--aviso-borde); padding: .8rem 1rem; font-size: 1.1rem; }
+    .tarjeta { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 10px; padding: 1.25rem; margin: 1rem 0; }
+    .tema { color: var(--suave); font-size: 1.05rem; text-transform: uppercase; letter-spacing: .04em; margin: 0; }
+    .suave { color: var(--suave); font-size: 1.1rem; }
+    textarea {
+      width: 100%; min-height: 6rem; font: inherit; padding: .75rem;
+      border: 2px solid var(--borde); border-radius: 8px; background: #fff;
+    }
+    textarea:focus, button:focus-visible { outline: 3px solid #f2b300; outline-offset: 2px; }
+    .botones { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+    button {
+      font: inherit; font-weight: 600; padding: .7rem 1.4rem; min-height: 3.2rem;
+      border-radius: 8px; border: 2px solid var(--primario); cursor: pointer;
+      background: var(--primario); color: #fff;
+    }
+    button:hover { background: var(--primario-oscuro); }
+    button.secundario { background: #fff; color: var(--primario); }
+    button.secundario:hover { background: #eef3f9; }
+    button.enlace { background: none; border: none; color: var(--primario); text-decoration: underline; padding: .5rem 0; min-height: auto; font-weight: 500; }
+    button:disabled { opacity: .55; cursor: wait; }
+    .opciones { display: grid; gap: .6rem; margin-top: .75rem; }
+    .opciones button { text-align: left; background: #fff; color: var(--texto); border-color: var(--borde); font-weight: 500; }
+    .opciones button:hover { border-color: var(--primario); background: #eef3f9; }
+    .interpretada { background: var(--ok); border-left: 6px solid var(--ok-borde); padding: 1rem; }
+    .mensaje { margin-top: 1rem; padding: .8rem 1rem; border-radius: 8px; background: #f1efe9; }
+    .mensaje:empty { display: none; }
+    .recomendacion { white-space: pre-wrap; }
+    .fuente { display: inline-block; font-size: 1rem; padding: .2rem .6rem; border-radius: 999px; background: #e9eef5; color: var(--primario-oscuro); }
+    table { width: 100%; border-collapse: collapse; font-size: 1.1rem; }
+    th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--borde); vertical-align: top; }
+    th { background: #f1efe9; }
+    fieldset { border: 1px solid var(--borde); border-radius: 8px; margin: 1rem 0; padding: .75rem 1rem; }
+    legend { font-weight: 600; padding: 0 .3rem; }
+    .eleccion { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .eleccion label, .casillas label {
+      display: inline-flex; align-items: center; gap: .5rem; padding: .5rem .9rem;
+      border: 2px solid var(--borde); border-radius: 8px; background: #fff; cursor: pointer;
+    }
+    .casillas { display: grid; gap: .5rem; }
+    input[type=radio], input[type=checkbox] { width: 1.4rem; height: 1.4rem; }
+    .sesion { margin: .75rem 0; }
+    .sesion h4 { margin: 0 0 .25rem; font-size: 1.15rem; }
+    .sesion ul { margin: 0; padding-left: 1.4rem; }
+    button.grabando { background: #a3262a; border-color: #a3262a; color: #fff; }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body>
+<main>
   <h1>RecomendAPI</h1>
-  <p class="aviso">Prototipo exploratorio. No diagnostica ni reemplaza a un profesional de la salud. Use solo datos ficticios.</p>
-  <p>Esta versión está en construcción. La interfaz conversacional llegará en una próxima etapa.</p>
-  <p>Árbol activo: <strong id="arbol">cargando…</strong></p>
-  <script>
-    fetch("/api/meta").then(r => r.json()).then(m => {
-      const t = m.tree;
-      document.getElementById("arbol").textContent =
-        `${t.name} (${t.levels} niveles, ${t.leaves} hojas)`;
-    }).catch(() => { document.getElementById("arbol").textContent = "no disponible"; });
-  </script>
+  <p class="aviso" role="note">
+    <strong>Prototipo exploratorio.</strong> No diagnostica ni reemplaza a un profesional de la salud.
+    Use solo datos ficticios.
+  </p>
+  <p class="mensaje" id="mensaje-global" role="alert"></p>
+
+  <!-- Inicio -->
+  <section id="pantalla-inicio">
+    <div class="tarjeta">
+      <h2 tabindex="-1">Bienvenido</h2>
+      <p>Le haremos algunas preguntas, una por pantalla. Puede responder con sus propias palabras.
+         Antes de usar cada respuesta, le mostraremos cómo la entendimos para que usted la confirme.</p>
+      <p class="suave" id="info-arbol">Cargando…</p>
+      <div class="botones"><button id="btn-comenzar" disabled>Comenzar</button></div>
+    </div>
+  </section>
+
+  <!-- Pregunta -->
+  <section id="pantalla-pregunta" hidden>
+    <div class="tarjeta">
+      <p class="tema" id="pregunta-tema"></p>
+      <h2 id="pregunta-texto" tabindex="-1"></h2>
+      <div id="aclaraciones"></div>
+      <div id="zona-texto">
+        <label for="respuesta" id="respuesta-etiqueta">Su respuesta:</label>
+        <textarea id="respuesta" placeholder="Escriba aquí con sus palabras"></textarea>
+        <div class="botones">
+          <button class="secundario" id="btn-grabar" hidden>🎤 Responder con la voz</button>
+          <button id="btn-enviar">Enviar respuesta</button>
+          <button class="enlace" id="btn-ver-opciones">Prefiero elegir de una lista</button>
+        </div>
+      </div>
+      <div id="zona-opciones" hidden>
+        <p>Elija la opción que mejor le corresponde:</p>
+        <div class="opciones" id="opciones"></div>
+      </div>
+      <p class="mensaje" id="pregunta-mensaje" role="status" aria-live="polite"></p>
+    </div>
+    <div class="botones">
+      <button class="secundario" id="btn-anterior">Volver a la pregunta anterior</button>
+    </div>
+  </section>
+
+  <!-- Confirmación -->
+  <section id="pantalla-confirmar" hidden>
+    <div class="tarjeta">
+      <p class="tema" id="confirmar-tema"></p>
+      <h2 tabindex="-1">¿Lo entendimos bien?</h2>
+      <div class="interpretada">
+        <p><strong>Respuesta interpretada:</strong> <span id="confirmar-valor"></span></p>
+        <p class="suave" id="confirmar-evidencia"></p>
+      </div>
+      <div class="botones">
+        <button id="btn-confirmar">Confirmar</button>
+        <button class="secundario" id="btn-corregir">Corregir</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Disponibilidad (plan semanal) -->
+  <section id="pantalla-disponibilidad" hidden>
+    <div class="tarjeta">
+      <h2 tabindex="-1">Para armar su plan semanal</h2>
+      <p>Cuéntenos cuánto tiempo tiene. Con esto armamos las sesiones de la semana.</p>
+      <fieldset>
+        <legend>¿Cuántos días a la semana puede dedicarle?</legend>
+        <div class="eleccion" id="dias"></div>
+      </fieldset>
+      <fieldset>
+        <legend>¿Cuántos minutos tiene en cada sesión?</legend>
+        <div class="eleccion" id="minutos"></div>
+      </fieldset>
+      <fieldset id="zona-condiciones">
+        <legend>Marque lo que le corresponda (puede no marcar nada):</legend>
+        <div class="casillas" id="condiciones"></div>
+      </fieldset>
+      <div class="botones">
+        <button id="btn-ver-recomendacion">Ver mi recomendación</button>
+        <button class="secundario" id="btn-omitir-plan">Seguir sin plan semanal</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Resultado -->
+  <section id="pantalla-resultado" hidden>
+    <div class="tarjeta">
+      <h2 tabindex="-1">Su recomendación</h2>
+      <p><span class="fuente" id="resultado-fuente"></span></p>
+      <p class="recomendacion" id="resultado-texto"></p>
+    </div>
+
+    <div id="zona-plan" hidden>
+      <h3>Su plan semanal</h3>
+      <div class="tarjeta">
+        <p id="plan-resumen"></p>
+        <div id="plan-sesiones"></div>
+        <ul id="plan-avisos"></ul>
+        <p class="suave" id="plan-excluidos"></p>
+        <p class="aviso" id="plan-nota"></p>
+      </div>
+    </div>
+
+    <div id="zona-sensibilidad" hidden>
+      <h3>¿Qué respuesta cambiaría el resultado?</h3>
+      <p class="suave">El mismo árbol de decisión, cambiando una sola respuesta a la vez.</p>
+      <table>
+        <thead><tr><th>Tema</th><th>Su respuesta</th><th>Si hubiera respondido…</th></tr></thead>
+        <tbody id="sensibilidad"></tbody>
+      </table>
+    </div>
+
+    <div id="zona-hipotesis" hidden>
+      <h3>¿Qué pasaría si…?</h3>
+      <div class="tarjeta">
+        <label for="hipotesis">Escriba una pregunta hipotética sobre sus respuestas:</label>
+        <textarea id="hipotesis" placeholder="Por ejemplo: ¿y si mi respuesta fuera otra?"></textarea>
+        <div class="botones">
+          <button class="secundario" id="btn-grabar-hipotesis" hidden>🎤 Preguntar con la voz</button>
+          <button id="btn-hipotesis">Preguntar</button>
+        </div>
+        <div id="hipotesis-propuesta" hidden>
+          <div class="interpretada">
+            <p><strong>Entendí que quiere probar este cambio:</strong></p>
+            <ul id="hipotesis-cambios"></ul>
+          </div>
+          <div class="botones">
+            <button id="btn-hipotesis-confirmar">Confirmar</button>
+            <button class="secundario" id="btn-hipotesis-cancelar">Cancelar</button>
+          </div>
+        </div>
+        <p class="mensaje" id="hipotesis-mensaje" role="status" aria-live="polite"></p>
+        <div id="hipotesis-resultado" hidden>
+          <p><span class="fuente" id="hipotesis-fuente"></span></p>
+          <p class="recomendacion" id="hipotesis-texto"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="botones"><button class="secundario" id="btn-reiniciar">Volver a empezar</button></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+
+const UNKNOWN = "indeterminate";
+const $ = (id) => document.getElementById(id);
+
+const state = {
+  meta: null,
+  answers: {},        // campo -> {value, evidence}
+  modalities: {},     // campo -> "text" | "speech"
+  usedSpeech: false,  // la respuesta actual vino (en parte) de la voz
+  order: [],          // campos en el orden en que se confirmaron
+  conversation: [],
+  node: null,         // pregunta pendiente
+  text: "",
+  clarifications: [],
+  pendingQuestion: null,
+  interpreted: null,
+  mode: "entrevista", // o "hipotesis"
+  hypothesis: null,   // {changes, text}
+  sessionId: null,
+  planInput: null,
+};
+
+// ---------------------------------------------------------------- utilidades
+async function api(path, body) {
+  const options = body === undefined ? {} : {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body),
+  };
+  const response = await fetch(path, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = typeof data.detail === "string" ? data.detail : (data.detail && data.detail.message);
+    const error = new Error(detail || "Ocurrió un error inesperado. Intente nuevamente.");
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+function show(screen) {
+  for (const id of ["inicio", "pregunta", "confirmar", "disponibilidad", "resultado"]) {
+    $("pantalla-" + id).hidden = id !== screen;
+  }
+  const heading = document.querySelector("#pantalla-" + screen + " h2");
+  if (heading) heading.focus();
+  window.scrollTo(0, 0);
+}
+
+function busy(on) {
+  document.querySelectorAll("button").forEach((b) => { b.disabled = on; });
+}
+
+function valueText(value, hints) {
+  const hint = hints && hints[value];
+  if (value === UNKNOWN) return hint ? "No lo sabe (" + hint + ")" : "No lo sabe";
+  return hint ? value + ": " + hint : value;
+}
+
+function shortValue(value) {
+  return value === UNKNOWN ? "no lo sabe" : value;
+}
+
+function decisionText(decision) {
+  return decision ? String(decision).replaceAll("_", " ") : "sin resultado";
+}
+
+function answersPayload() {
+  const out = {};
+  for (const [field, a] of Object.entries(state.answers)) {
+    out[field] = a.evidence ? {value: a.value, evidence: a.evidence} : a.value;
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ entrevista
+async function nextStep() {
+  busy(true);
+  $("mensaje-global").textContent = "";
+  try {
+    const data = await api("/api/next", {answers: answersPayload()});
+    if (data.status === "needs_answer") {
+      askQuestion(data);
+    } else if (planAvailableFor(data.decision)) {
+      askAvailability();
+    } else {
+      await recommend();
+    }
+  } catch (e) {
+    $("mensaje-global").textContent = e.message;
+  } finally {
+    busy(false);
+  }
+}
+
+function askQuestion(node) {
+  state.node = node;
+  state.labels = state.labels || {};
+  state.labels[node.input_field] = node.label;
+  state.text = "";
+  state.clarifications = [];
+  state.pendingQuestion = null;
+  state.usedSpeech = false;
+  $("pregunta-tema").textContent = (state.mode === "hipotesis" ? "Dato para la hipótesis · " : "") + (node.label || "");
+  $("pregunta-texto").textContent = node.question;
+  $("aclaraciones").replaceChildren();
+  $("respuesta").value = "";
+  $("respuesta-etiqueta").textContent = "Su respuesta:";
+  $("pregunta-mensaje").textContent = "";
+  $("btn-anterior").hidden = state.mode !== "hipotesis" && state.order.length === 0;
+  $("btn-anterior").textContent = state.mode === "hipotesis"
+    ? "Cancelar la hipótesis" : "Volver a la pregunta anterior";
+  renderOptions(node);
+  const withoutLLM = !(state.meta && state.meta.llm.available);
+  $("zona-texto").hidden = withoutLLM;
+  $("btn-grabar").hidden = !(state.meta && state.meta.speech.available && window.MediaRecorder);
+  $("zona-opciones").hidden = !withoutLLM;
+  if (withoutLLM) {
+    $("pregunta-mensaje").textContent =
+      "El asistente de lenguaje no está disponible. Elija su respuesta de la lista.";
+  }
+  show("pregunta");
+}
+
+function renderOptions(node) {
+  const box = $("opciones");
+  box.replaceChildren();
+  for (const value of node.allowed_values) {
+    const button = document.createElement("button");
+    button.textContent = valueText(value, node.value_hints);
+    button.addEventListener("click", () => {
+      confirmAnswer(value, "Eligió de la lista: " + valueText(value, node.value_hints));
+    });
+    box.appendChild(button);
+  }
+}
+
+async function sendAnswer() {
+  const text = $("respuesta").value.trim();
+  if (!text) {
+    $("pregunta-mensaje").textContent = "Escriba su respuesta antes de enviarla.";
+    return;
+  }
+  if (state.pendingQuestion) {
+    state.clarifications.push({question: state.pendingQuestion, answer: text});
+    addBubble("Usted: " + text);
+  } else {
+    state.text = text;
+  }
+  state.conversation.push({role: "persona", node: state.node.node, text});
+  busy(true);
+  $("pregunta-mensaje").textContent = "Interpretando su respuesta…";
+  try {
+    const result = await api("/api/interpret", {
+      node_id: state.node.node, text: state.text, clarifications: state.clarifications,
+    });
+    $("pregunta-mensaje").textContent = "";
+    if (result.status === "need_clarification") {
+      state.pendingQuestion = result.question;
+      state.conversation.push({role: "asistente", node: state.node.node, text: result.question});
+      addBubble(result.question, true);
+      $("respuesta").value = "";
+      $("respuesta-etiqueta").textContent = "Su respuesta a la aclaración:";
+      $("respuesta").focus();
+    } else {
+      state.interpreted = result;
+      $("confirmar-tema").textContent = state.node.label || "";
+      $("confirmar-valor").textContent = valueText(result.value, state.node.value_hints);
+      $("confirmar-evidencia").textContent = result.evidence ? "Usted dijo: «" + result.evidence + "»" : "";
+      show("confirmar");
+    }
+  } catch (e) {
+    $("pregunta-mensaje").textContent = e.status === 503
+      ? "No fue posible contactar al servicio de lenguaje. Puede elegir su respuesta de la lista."
+      : e.message;
+    if (e.status === 503) { $("zona-opciones").hidden = false; }
+  } finally {
+    busy(false);
+  }
+}
+
+function addBubble(text, fromAssistant) {
+  const p = document.createElement("p");
+  p.className = fromAssistant ? "interpretada" : "suave";
+  p.textContent = text;
+  $("aclaraciones").appendChild(p);
+}
+
+function confirmAnswer(value, evidence) {
+  const field = state.node.input_field;
+  state.conversation.push({role: "confirmacion", node: state.node.node, value});
+  if (state.mode === "hipotesis") {
+    state.hypothesis.changes[field] = value;
+    runHypothesis();
+    return;
+  }
+  state.answers[field] = {value, evidence};
+  state.modalities[field] = state.usedSpeech ? "speech" : "text";
+  state.order = state.order.filter((f) => f !== field).concat(field);
+  nextStep();
+}
+
+function correctAnswer() {
+  const text = state.text;
+  askQuestion(state.node);
+  $("respuesta").value = text;
+  $("respuesta").focus();
+}
+
+function previousQuestion() {
+  if (state.mode === "hipotesis") {
+    state.mode = "entrevista";
+    show("resultado");
+    resetHypothesisBox();
+    return;
+  }
+  const last = state.order.pop();
+  if (last) delete state.answers[last];
+  nextStep();
+}
+
+// --------------------------------------------------------------- plan semanal
+function planAvailableFor(decision) {
+  const plan = state.meta && state.meta.plan;
+  return Boolean(plan && plan.available && decision && plan.decisions.includes(decision));
+}
+
+function radioGroup(containerId, name, values, suffix, checked) {
+  const box = $(containerId);
+  box.replaceChildren();
+  for (const value of values) {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    Object.assign(input, {type: "radio", name, value: String(value), checked: value === checked});
+    label.append(input, document.createTextNode(value + suffix));
+    box.appendChild(label);
+  }
+}
+
+function askAvailability() {
+  // Se ofrecen los 7 días; el catálogo limita las sesiones por semana (R5).
+  radioGroup("dias", "dias", [1, 2, 3, 4, 5, 6, 7], "", 3);
+  radioGroup("minutos", "minutos", [15, 20, 30, 45, 60, 90], " min", 45);
+  const box = $("condiciones");
+  box.replaceChildren();
+  const conditions = Object.entries(state.meta.plan.conditions || {});
+  for (const [id, text] of conditions) {
+    const label = document.createElement("label");
+    const input = Object.assign(document.createElement("input"), {type: "checkbox", value: id});
+    label.append(input, document.createTextNode(text));
+    box.appendChild(label);
+  }
+  $("zona-condiciones").hidden = conditions.length === 0;
+  show("disponibilidad");
+}
+
+async function submitAvailability(withPlan) {
+  if (withPlan) {
+    const checked = (name) => document.querySelector("input[name=" + name + "]:checked");
+    state.planInput = {
+      days_per_week: Number(checked("dias").value),
+      minutes_per_session: Number(checked("minutos").value),
+      conditions: [...document.querySelectorAll("#condiciones input:checked")].map((i) => i.value),
+    };
+  } else {
+    state.planInput = null;
+  }
+  busy(true);
+  try {
+    await recommend();
+  } catch (e) {
+    $("mensaje-global").textContent = e.message;
+  } finally {
+    busy(false);
+  }
+}
+
+function renderPlan(plan) {
+  $("zona-plan").hidden = !plan || plan.status !== "ok";
+  if (!plan || plan.status !== "ok") return;
+  $("plan-resumen").textContent = plan.sessions_per_week + " sesiones por semana, de "
+    + plan.minutes_per_session + " minutos cada una (" + plan.minutes_per_component
+    + " minutos por componente: " + plan.components.map((c) => c.label.toLowerCase()).join(", ") + ").";
+  const sessions = $("plan-sesiones");
+  sessions.replaceChildren();
+  for (const session of plan.sessions) {
+    const div = document.createElement("div");
+    div.className = "sesion";
+    const title = document.createElement("h4");
+    title.textContent = "Sesión " + session.number;
+    const list = document.createElement("ul");
+    for (const ex of session.exercises) {
+      const li = document.createElement("li");
+      li.textContent = ex.name;
+      list.appendChild(li);
+    }
+    div.append(title, list);
+    sessions.appendChild(div);
+  }
+  const warnings = $("plan-avisos");
+  warnings.replaceChildren();
+  for (const w of plan.warnings) {
+    const li = document.createElement("li");
+    li.textContent = w;
+    warnings.appendChild(li);
+  }
+  $("plan-excluidos").textContent = plan.excluded.length
+    ? "No se incluyeron: " + plan.excluded.map((e) => e.name + " (" + e.reason.toLowerCase() + ")").join("; ") + "."
+    : "";
+  $("plan-nota").textContent = plan.catalog.notice + " " + (plan.catalog.assumptions || "");
+}
+
+// ------------------------------------------------------------------ resultado
+async function recommend() {
+  const data = await api("/api/recommend", {
+    plan_input: state.planInput,
+    answers: answersPayload(),
+    conversation: state.conversation,
+    input_modalities: Object.fromEntries(state.order.map((f) => [f, state.modalities[f] || "text"])),
+  });
+  state.sessionId = data.session_id;
+  $("resultado-fuente").textContent = data.recommendation_source === "llm"
+    ? "Redactada por el asistente de lenguaje a partir del árbol de decisión"
+    : "Proviene directamente del árbol de decisión";
+  $("resultado-texto").textContent = data.recommendation;
+  renderPlan(data.plan);
+  renderSensitivity(data.sensitivity);
+  $("zona-hipotesis").hidden = !(state.meta.counterfactuals && data.result.status === "completed");
+  $("btn-grabar-hipotesis").hidden = !(state.meta.speech.available && window.MediaRecorder);
+  resetHypothesisBox();
+  show("resultado");
+}
+
+function renderSensitivity(rows) {
+  const body = $("sensibilidad");
+  body.replaceChildren();
+  $("zona-sensibilidad").hidden = !rows || rows.length === 0;
+  for (const row of rows || []) {
+    const tr = document.createElement("tr");
+    const alternatives = row.alternatives.map((a) => {
+      const outcome = a.status === "needs_answer"
+        ? "faltaría responder: " + (a.pending_label || a.pending_field)
+        : decisionText(a.decision);
+      return "«" + shortValue(a.value) + "» → " + outcome;
+    });
+    for (const text of [row.label, shortValue(row.current) + " → " + decisionText(row.current_decision)]) {
+      const td = document.createElement("td");
+      td.textContent = text;
+      tr.appendChild(td);
+    }
+    const td = document.createElement("td");
+    alternatives.forEach((text) => {
+      const div = document.createElement("div");
+      div.textContent = text;
+      td.appendChild(div);
+    });
+    tr.appendChild(td);
+    body.appendChild(tr);
+  }
+}
+
+// ------------------------------------------------------- ¿qué pasaría si…?
+function resetHypothesisBox() {
+  $("hipotesis").value = "";
+  $("hipotesis-propuesta").hidden = true;
+  $("hipotesis-resultado").hidden = true;
+  $("hipotesis-mensaje").textContent = "";
+}
+
+async function askHypothesis() {
+  const text = $("hipotesis").value.trim();
+  if (!text) {
+    $("hipotesis-mensaje").textContent = "Escriba su pregunta antes de enviarla.";
+    return;
+  }
+  $("hipotesis-propuesta").hidden = true;
+  $("hipotesis-resultado").hidden = true;
+  $("hipotesis-mensaje").textContent = "Interpretando su pregunta…";
+  busy(true);
+  try {
+    const data = await api("/api/whatif/extract", {answers: answersPayload(), text});
+    if (data.status === "proposed") {
+      $("hipotesis-mensaje").textContent = "";
+      const list = $("hipotesis-cambios");
+      list.replaceChildren();
+      for (const c of data.proposed) {
+        const li = document.createElement("li");
+        li.textContent = c.label + ": de «" + shortValue(c.from) + "» a «" + shortValue(c.to) + "»"
+          + (c.to_hint ? " (" + c.to_hint + ")" : "");
+        list.appendChild(li);
+      }
+      state.hypothesis = {changes: data.changes, text};
+      $("hipotesis-propuesta").hidden = false;
+      $("btn-hipotesis-confirmar").focus();
+    } else {
+      $("hipotesis-mensaje").textContent = data.message;
+    }
+  } catch (e) {
+    $("hipotesis-mensaje").textContent = e.message;
+  } finally {
+    busy(false);
+  }
+}
+
+async function runHypothesis() {
+  busy(true);
+  try {
+    const data = await api("/api/whatif", {
+      answers: answersPayload(),
+      changes: state.hypothesis.changes,
+      text: state.hypothesis.text,
+      session_id: state.sessionId,
+    });
+    if (data.needs_answer) {
+      // La rama nueva necesita un dato que no se preguntó: se pregunta con el mismo flujo.
+      state.mode = "hipotesis";
+      askQuestion(data.needs_answer);
+      return;
+    }
+    state.mode = "entrevista";
+    show("resultado");
+    $("hipotesis-propuesta").hidden = true;
+    $("hipotesis-mensaje").textContent = "";
+    $("hipotesis-fuente").textContent = data.source === "llm"
+      ? "Explicación del asistente de lenguaje, comprobada contra el árbol"
+      : "Explicación generada directamente desde el árbol";
+    $("hipotesis-texto").textContent = data.narration;
+    $("hipotesis-resultado").hidden = false;
+  } catch (e) {
+    state.mode = "entrevista";
+    show("resultado");
+    $("hipotesis-mensaje").textContent = e.message;
+  } finally {
+    busy(false);
+  }
+}
+
+// ------------------------------------------------------------------------ voz
+// Graba en el navegador, transcribe en este equipo y devuelve el texto a la caja
+// de respuesta. La persona lo revisa antes de enviarlo: nunca se interpreta solo.
+function setupRecorder(buttonId, textareaId, messageId, idleLabel, onText) {
+  let recorder = null;
+  let chunks = [];
+  const button = $(buttonId);
+
+  async function start() {
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    } catch (e) {
+      $(messageId).textContent = "No fue posible usar el micrófono. Revise los permisos del navegador.";
+      return;
+    }
+    chunks = [];
+    recorder = new MediaRecorder(stream);
+    recorder.addEventListener("dataavailable", (e) => { if (e.data.size) chunks.push(e.data); });
+    recorder.addEventListener("stop", async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      button.classList.remove("grabando");
+      button.textContent = idleLabel;
+      await send(new Blob(chunks, {type: recorder.mimeType || "audio/webm"}));
+      recorder = null;
+    });
+    recorder.start();
+    button.classList.add("grabando");
+    button.textContent = "⏹ Detener la grabación";
+    $(messageId).textContent = "Grabando… hable con calma y presione «Detener» al terminar.";
+  }
+
+  async function send(blob) {
+    const form = new FormData();
+    const type = (blob.type || "audio/webm").split(";")[0];
+    form.append("audio", blob, "grabacion." + (type.split("/")[1] || "webm"));
+    $(messageId).textContent = "Transcribiendo su voz…";
+    busy(true);
+    try {
+      const response = await fetch("/api/transcribe", {method: "POST", body: form});
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || "No fue posible transcribir el audio.");
+      const box = $(textareaId);
+      box.value = (box.value.trim() ? box.value.trim() + " " : "") + data.text;
+      onText();
+      $(messageId).textContent =
+        "Revise el texto transcrito y corríjalo si es necesario. Luego presione el botón para enviarlo.";
+      box.focus();
+    } catch (e) {
+      $(messageId).textContent = e.message;
+    } finally {
+      busy(false);
+    }
+  }
+
+  button.addEventListener("click", () => {
+    if (recorder && recorder.state === "recording") recorder.stop(); else start();
+  });
+}
+
+// --------------------------------------------------------------------- inicio
+function restart() {
+  Object.assign(state, {
+    answers: {}, modalities: {}, usedSpeech: false, order: [], conversation: [], node: null, text: "", clarifications: [],
+    pendingQuestion: null, interpreted: null, mode: "entrevista", hypothesis: null, sessionId: null,
+    planInput: null,
+  });
+  show("inicio");
+}
+
+async function init() {
+  try {
+    state.meta = await api("/api/meta");
+    const t = state.meta.tree;
+    $("info-arbol").textContent = "Árbol de decisión: " + t.name + " (" + t.levels + " niveles de preguntas). "
+      + (state.meta.llm.available ? "" : "El asistente de lenguaje no está disponible: podrá elegir sus respuestas de una lista.");
+    $("btn-comenzar").disabled = false;
+  } catch (e) {
+    $("info-arbol").textContent = "No fue posible cargar el árbol de decisión: " + e.message;
+  }
+}
+
+$("btn-comenzar").addEventListener("click", nextStep);
+$("btn-enviar").addEventListener("click", sendAnswer);
+$("respuesta").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) sendAnswer();
+});
+$("btn-ver-opciones").addEventListener("click", () => { $("zona-opciones").hidden = false; });
+$("btn-confirmar").addEventListener("click", () => {
+  confirmAnswer(state.interpreted.value, state.interpreted.evidence);
+});
+$("btn-corregir").addEventListener("click", correctAnswer);
+$("btn-anterior").addEventListener("click", previousQuestion);
+$("btn-reiniciar").addEventListener("click", restart);
+$("btn-ver-recomendacion").addEventListener("click", () => submitAvailability(true));
+$("btn-omitir-plan").addEventListener("click", () => submitAvailability(false));
+$("btn-hipotesis").addEventListener("click", askHypothesis);
+$("btn-hipotesis-confirmar").addEventListener("click", runHypothesis);
+$("btn-hipotesis-cancelar").addEventListener("click", resetHypothesisBox);
+
+setupRecorder("btn-grabar", "respuesta", "pregunta-mensaje", "🎤 Responder con la voz",
+  () => { state.usedSpeech = true; });
+setupRecorder("btn-grabar-hipotesis", "hipotesis", "hipotesis-mensaje", "🎤 Preguntar con la voz", () => {});
+
+init();
+</script>
 </body>
 </html>
