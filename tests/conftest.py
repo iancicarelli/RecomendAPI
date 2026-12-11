@@ -2,6 +2,12 @@ import os
 import sys
 from pathlib import Path
 
-# Los tests nunca usan una clave real ni la red: se fija una clave vacía antes de cargar .env.
-os.environ["GEMINI_API_KEY"] = ""
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+# Las pruebas nunca usan claves reales ni la red. Las variables de entorno tienen
+# prioridad sobre .env, así que se fijan vacías antes de cargar la configuración.
+for _name in ("OPENROUTER_API_KEY", "GEMINI_API_KEY"):
+    os.environ[_name] = ""
+os.environ["LLM_PROVIDER"] = "openrouter"
+os.environ["PMML_FILE"] = "tree/vivifrail_sppb_v1.pmml"
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))

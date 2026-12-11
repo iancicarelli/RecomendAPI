@@ -1,116 +1,53 @@
-"""API de RecomendAPI. Las reglas deciden; el LLM solo interpreta texto y redacta explicaciones."""
+"""API de RecomendAPI (rama develop). El árbol PMML decide; el LLM interpreta y redacta.
+
+En construcción: las rutas de la entrevista llegan en los hitos D3 a D7.
+"""
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 
-from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from fastapi import FastAPI
+from fastapi.responses import FileResponse
 
-from . import catalog, llm
-from .counterfactual import what_if
-from .models import (
-    CONTRAINDICATIONS,
-    DEFAULT_PROFILE,
-    FIELD_LABELS,
-    PAIN_LABELS,
-    Profile,
-)
-from .rules import DISCLAIMER, build_plan
-
-llm.load_dotenv()
+from .config import Settings, load_settings
+from .tree import TreeEngine, load_tree
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 app = FastAPI(
     title="RecomendAPI",
-    description="Prototipo exploratorio: plan semanal de ejercicio con explicabilidad contrafactual.",
-    version="0.1.0",
+    description="Prototipo exploratorio: un árbol PMML de Vivifrail decide y un LLM interpreta y redacta.",
+    version="0.2.0-dev",
 )
 
 
-@app.exception_handler(ValueError)
-async def value_error_handler(_: Request, exc: ValueError):
-    return JSONResponse(status_code=422, content={"detail": str(exc)})
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return load_settings()
 
 
-class WhatIfRequest(BaseModel):
-    profile: Profile
-    changes: dict = Field(default_factory=dict)
-
-
-class ExtractRequest(BaseModel):
-    text: str = Field(min_length=1, max_length=2000)
-
-
-class ExplainRequest(BaseModel):
-    profile: Profile
-    changes: dict | None = None
+@lru_cache(maxsize=1)
+def get_tree() -> TreeEngine:
+    """Árbol activo, validado al cargarlo (falla con todos sus errores)."""
+    return load_tree(get_settings().pmml_file)
 
 
 @app.get("/api/meta")
 def meta():
-    fields = {}
-    for name, info in Profile.model_fields.items():
-        entry = {"etiqueta": FIELD_LABELS.get(name, name), "requerido": info.is_required()}
-        for m in info.metadata:
-            for attr in ("ge", "gt", "le", "lt"):
-                if getattr(m, attr, None) is not None:
-                    entry[attr] = getattr(m, attr)
-        fields[name] = entry
+    settings = get_settings()
     return {
-        "campos": fields,
-        "contraindicaciones": CONTRAINDICATIONS,
-        "dolores": PAIN_LABELS,
-        "componentes": catalog.COMPONENT_LABELS,
-        "perfil_ejemplo": DEFAULT_PROFILE,
-        "catalogo_aviso": catalog.ILLUSTRATIVE_NOTICE,
-        "disclaimer": DISCLAIMER,
-        "llm": {"habilitado": llm.is_enabled(), "modelo": llm.model_name()},
+        "tree": get_tree().summary(),
+        "llm": {
+            "provider": settings.llm_provider,
+            "model": settings.llm_model,
+            "available": bool(settings.llm_api_key),
+        },
+        "speech": {"available": False},
+        "counterfactuals": settings.counterfactuals,
     }
 
 
-@app.post("/api/plan")
-def plan(profile: Profile):
-    return build_plan(profile)
-
-
-@app.post("/api/whatif")
-def whatif(req: WhatIfRequest):
-    return what_if(req.profile, req.changes)
-
-
-@app.post("/api/extract")
-def extract(req: ExtractRequest):
-    """Propone cambios a partir de texto libre. NO los aplica: el usuario debe confirmarlos."""
-    proposed = llm.extract_changes(req.text)
-    return {
-        "proposed_changes": proposed,
-        "etiquetas": {k: FIELD_LABELS.get(k, k) for k in proposed},
-        "llm_habilitado": llm.is_enabled(),
-        "nota": (
-            "Cambios propuestos, aún no aplicados. Revíselos y confírmelos."
-            if proposed
-            else (
-                "No se extrajeron datos."
-                if llm.is_enabled()
-                else "Gemini no está configurado: complete el formulario manualmente."
-            )
-        ),
-    }
-
-
-@app.post("/api/explain")
-def explain(req: ExplainRequest):
-    """Recalcula el resultado con las reglas en el servidor y luego lo explica."""
-    result = what_if(req.profile, req.changes) if req.changes else build_plan(req.profile)
-    return {"resultado": result, "explicacion": llm.explain(result)}
-
-
-@app.get("/", include_in_schema=False)
+@app.get("/")
 def index():
     return FileResponse(STATIC_DIR / "index.html")
-
-
-app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

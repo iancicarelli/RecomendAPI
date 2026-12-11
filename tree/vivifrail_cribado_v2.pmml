@@ -1,0 +1,388 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Vivifrail – árbol v2 (versión 2.0)
+  Estrategia: igual que v1, pero si falta el SPPB se usa la velocidad de
+  marcha en 6 m como cribado (supuesto R2′ de RecomendAPI):
+    lenta (> 7,5 s) → B+ sin más preguntas (la marcha lenta ya es
+    criterio de riesgo de caídas); intermedia (6–7,5 s) → C;
+    normal (< 6 s) → D; indeterminate → evaluacion_pendiente.
+  El pasaporte estimado por marcha es un supuesto del prototipo.
+  Aviso: la correspondencia banda SPPB → letra debe confirmarse con la
+  Guía de prescripción oficial de Vivifrail. Minutos y frecuencia son
+  supuestos del prototipo RecomendAPI.
+  No diagnostica ni reemplaza la evaluación de un profesional de la salud.
+  Rev. 2: TUG desconocido no cuenta como riesgo (fiel a R3 de RecomendAPI);
+  riesgo_caidas = indeterminate solo si no sabe si se ha caído.
+-->
+<PMML version="4.4"
+      xmlns="http://www.dmg.org/PMML-4_4">
+
+  <Header>
+    <Extension extender="recomendapi" name="domain"
+               value="Recomendación de un plan semanal de ejercicio para personas de 60 años o más, basada en el programa Vivifrail, para prevenir la fragilidad y el deterioro funcional. Es un apoyo preventivo exploratorio: no diagnostica ni reemplaza la evaluación de un profesional de la salud."/>
+    <Application name="Vivifrail cribado"
+                 version="2.0"/>
+  </Header>
+
+  <DataDictionary numberOfFields="5">
+
+    <DataField name="contraindicacion"
+               optype="categorical"
+               dataType="string">
+      <Value value="si"/>
+      <Value value="no"/>
+      <Value value="indeterminate"/>
+    </DataField>
+
+    <DataField name="banda_sppb"
+               optype="categorical"
+               dataType="string">
+      <Value value="0-3"/>
+      <Value value="4-6"/>
+      <Value value="7-9"/>
+      <Value value="10-12"/>
+      <Value value="indeterminate"/>
+    </DataField>
+
+    <DataField name="marcha_6m"
+               optype="categorical"
+               dataType="string">
+      <Value value="lenta"/>
+      <Value value="intermedia"/>
+      <Value value="normal"/>
+      <Value value="indeterminate"/>
+    </DataField>
+
+    <DataField name="riesgo_caidas"
+               optype="categorical"
+               dataType="string">
+      <Value value="si"/>
+      <Value value="no"/>
+      <Value value="indeterminate"/>
+    </DataField>
+
+    <DataField name="pasaporte"
+               optype="categorical"
+               dataType="string">
+      <Value value="A"/>
+      <Value value="B"/>
+      <Value value="B+"/>
+      <Value value="C"/>
+      <Value value="C+"/>
+      <Value value="D"/>
+      <Value value="derivar_evaluacion_medica"/>
+      <Value value="verificar_contraindicaciones"/>
+      <Value value="evaluacion_pendiente"/>
+    </DataField>
+
+  </DataDictionary>
+
+  <TreeModel modelName="VivifrailCribado_v2"
+             functionName="classification"
+             splitCharacteristic="multiSplit">
+
+    <MiningSchema>
+      <MiningField name="contraindicacion"/>
+      <MiningField name="banda_sppb"/>
+      <MiningField name="marcha_6m"/>
+      <MiningField name="riesgo_caidas"/>
+      <MiningField name="pasaporte"
+                   usageType="target"/>
+    </MiningSchema>
+
+    <Node id="root">
+      <Extension extender="recomendapi" name="question"
+                 value="¿Tiene alguna condición de salud que su médico le haya indicado que le impide hacer ejercicio, o alguna de estas situaciones recientes: problemas del corazón, presión o azúcar descontrolada, trombosis o una fractura en el último mes?"/>
+      <Extension extender="recomendapi" name="label"
+                 value="Contraindicaciones"/>
+      <Extension extender="recomendapi" name="input_field"
+                 value="contraindicacion"/>
+      <Extension extender="recomendapi" name="allowed_values"
+                 value="si,no,indeterminate"/>
+      <Extension extender="recomendapi" name="value_hint:si"
+                 value="Presenta al menos una contraindicación: infarto reciente o angina inestable; arritmia no controlada; estenosis aórtica severa; embolia o trombosis aguda reciente; hipertensión no controlada; insuficiencia cardíaca aguda o descompensada; diabetes no controlada; fractura en el último mes; u otra circunstancia que impida el ejercicio según su médico"/>
+      <Extension extender="recomendapi" name="value_hint:no"
+                 value="No presenta ninguna de esas condiciones"/>
+      <True/>
+
+      <Node id="contra_si" score="derivar_evaluacion_medica">
+        <Extension extender="recomendapi" name="description"
+                   value="Existe al menos una contraindicación: no se genera plan de ejercicio. Derivar a evaluación médica."/>
+        <SimplePredicate field="contraindicacion" operator="equal" value="si"/>
+      </Node>
+
+      <Node id="contra_indet" score="verificar_contraindicaciones">
+        <Extension extender="recomendapi" name="description"
+                   value="No se pudo confirmar la ausencia de contraindicaciones: confirmar con su médico antes de iniciar cualquier ejercicio. No se genera plan todavía."/>
+        <SimplePredicate field="contraindicacion" operator="equal" value="indeterminate"/>
+      </Node>
+
+      <Node id="contra_no">
+        <Extension extender="recomendapi" name="question"
+                   value="¿Conoce su puntaje en la prueba SPPB (batería corta de desempeño físico, de 0 a 12 puntos)? Si lo sabe, ¿cuánto obtuvo?"/>
+        <Extension extender="recomendapi" name="label"
+                   value="Puntaje SPPB"/>
+        <Extension extender="recomendapi" name="input_field"
+                   value="banda_sppb"/>
+        <Extension extender="recomendapi" name="allowed_values"
+                   value="0-3,4-6,7-9,10-12,indeterminate"/>
+        <Extension extender="recomendapi" name="value_hint:0-3"
+                   value="SPPB de 0 a 3 puntos"/>
+        <Extension extender="recomendapi" name="value_hint:4-6"
+                   value="SPPB de 4 a 6 puntos"/>
+        <Extension extender="recomendapi" name="value_hint:7-9"
+                   value="SPPB de 7 a 9 puntos"/>
+        <Extension extender="recomendapi" name="value_hint:10-12"
+                   value="SPPB de 10 a 12 puntos"/>
+        <SimplePredicate field="contraindicacion" operator="equal" value="no"/>
+
+        <Node id="sppb_0_3">
+          <Extension extender="recomendapi" name="question"
+                     value="En el último año, ¿se ha caído dos o más veces, o alguna caída necesitó atención médica? ¿Le han dicho que camina lento? Y si se ha hecho la prueba TUG (levantarse y caminar), ¿le salió alta?"/>
+          <Extension extender="recomendapi" name="label"
+                     value="Riesgo de caídas"/>
+          <Extension extender="recomendapi" name="input_field"
+                     value="riesgo_caidas"/>
+          <Extension extender="recomendapi" name="allowed_values"
+                     value="si,no,indeterminate"/>
+          <Extension extender="recomendapi" name="value_hint:si"
+                     value="Cumple al menos un criterio: 2 o más caídas en el último año, una caída que requirió atención médica, marcha de 6 m en más de 7,5 s (menos de 0,8 m/s), o TUG mayor a 20 s"/>
+          <Extension extender="recomendapi" name="value_hint:no"
+                     value="No refiere ninguno de esos criterios. No haberse hecho la prueba TUG, o no conocer su resultado, no cuenta como criterio de riesgo"/>
+          <Extension extender="recomendapi" name="value_hint:indeterminate"
+                     value="No sabe o no recuerda si se ha caído en el último año"/>
+          <SimplePredicate field="banda_sppb" operator="equal" value="0-3"/>
+
+          <Node id="sppb_0_3_riesgo_si" score="A">
+            <Extension extender="recomendapi" name="description"
+                       value="Pasaporte A. Componentes (Vivifrail): fuerza, equilibrio, flexibilidad. Minutos por sesión: 30–45 (supuesto del prototipo). Hasta 5 sesiones por semana según disponibilidad (supuesto del prototipo). Riesgo de caídas: realizar los ejercicios con supervisión y apoyo seguro."/>
+            <SimplePredicate field="riesgo_caidas" operator="equal" value="si"/>
+          </Node>
+
+          <Node id="sppb_0_3_riesgo_no" score="A">
+            <Extension extender="recomendapi" name="description"
+                       value="Pasaporte A. Componentes (Vivifrail): fuerza, equilibrio, flexibilidad. Minutos por sesión: 30–45 (supuesto del prototipo). Hasta 5 sesiones por semana según disponibilidad (supuesto del prototipo)."/>
+            <SimplePredicate field="riesgo_caidas" operator="equal" value="no"/>
+          </Node>
+
+          <Node id="sppb_0_3_riesgo_indet" score="A">
+            <Extension extender="recomendapi" name="description"
+                       value="Pasaporte A. Componentes (Vivifrail): fuerza, equilibrio, flexibilidad. Minutos por sesión: 30–45 (supuesto del prototipo). Hasta 5 sesiones por semana según disponibilidad (supuesto del prototipo). Riesgo de caídas: realizar los ejercicios con supervisión y apoyo seguro. El riesgo de caídas no pudo confirmarse; por precaución se aplica la versión con riesgo."/>
+            <SimplePredicate field="riesgo_caidas" operator="equal" value="indeterminate"/>
+          </Node>
+        </Node>
+
+        <Node id="sppb_4_6">
+          <Extension extender="recomendapi" name="question"
+                     value="En el último año, ¿se ha caído dos o más veces, o alguna caída necesitó atención médica? ¿Le han dicho que camina lento? Y si se ha hecho la prueba TUG (levantarse y caminar), ¿le salió alta?"/>
+          <Extension extender="recomendapi" name="label"
+                     value="Riesgo de caídas"/>
+          <Extension extender="recomendapi" name="input_field"
+                     value="riesgo_caidas"/>
+          <Extension extender="recomendapi" name="allowed_values"
+                     value="si,no,indeterminate"/>
+          <Extension extender="recomendapi" name="value_hint:si"
+                     value="Cumple al menos un criterio: 2 o más caídas en el último año, una caída que requirió atención médica, marcha de 6 m en más de 7,5 s (menos de 0,8 m/s), o TUG mayor a 20 s"/>
+          <Extension extender="recomendapi" name="value_hint:no"
+                     value="No refiere ninguno de esos criterios. No haberse hecho la prueba TUG, o no conocer su resultado, no cuenta como criterio de riesgo"/>
+          <Extension extender="recomendapi" name="value_hint:indeterminate"
+                     value="No sabe o no recuerda si se ha caído en el último año"/>
+          <SimplePredicate field="banda_sppb" operator="equal" value="4-6"/>
+
+          <Node id="sppb_4_6_riesgo_si" score="B+">
+            <Extension extender="recomendapi" name="description"
+                       value="Pasaporte B+. Componentes (Vivifrail): fuerza, equilibrio, marcha, flexibilidad. Minutos por sesión: 45–60 (supuesto del prototipo). Hasta 5 sesiones por semana según disponibilidad (supuesto del prototipo). Riesgo de caídas: realizar los ejercicios con supervisión y apoyo seguro."/>
+            <SimplePredicate field="riesgo_caidas" operator="equal" value="si"/>
+          </Node>
+
+          <Node id="sppb_4_6_riesgo_no" score="B">
+            <Extension extender="recomendapi" name="description"
+                       value="Pasaporte B. Componentes (Vivifrail): fuerza, equilibrio, marcha, flexibilidad. Minutos por sesión: 45–60 (supuesto del prototipo). Hasta 5 sesiones por semana según disponibilidad (supuesto del prototipo)."/>
+            <SimplePredicate field="riesgo_caidas" operator="equal" value="no"/>
+          </Node>
+
+          <Node id="sppb_4_6_riesgo_indet" score="B+">
+            <Extension extender="recomendapi" name="description"
+                       value="Pasaporte B+. Componentes (Vivifrail): fuerza, equilibrio, marcha, flexibilidad. Minutos por sesión: 45–60 (supuesto del prototipo). Hasta 5 sesiones por semana según disponibilidad (supuesto del prototipo). Riesgo de caídas: realizar los ejercicios con supervisión y apoyo seguro. El riesgo de caídas no pudo confirmarse; por precaución se aplica la versión con riesgo."/>
+            <SimplePredicate field="riesgo_caidas" operator="equal" value="indeterminate"/>
+          </Node>
+        </Node>
+
+        <Node id="sppb_7_9">
+          <Extension extender="recomendapi" name="question"
+                     value="En el último año, ¿se ha caído dos o más veces, o alguna caída necesitó atención médica? ¿Le han dicho que camina lento? Y si se ha hecho la prueba TUG (levantarse y caminar), ¿le salió alta?"/>
+          <Extension extender="recomendapi" name="label"
+                     value="Riesgo de caídas"/>
+          <Extension extender="recomendapi" name="input_field"
+                     value="riesgo_caidas"/>
+          <Extension extender="recomendapi" name="allowed_values"
+                     value="si,no,indeterminate"/>
+          <Extension extender="recomendapi" name="value_hint:si"
+                     value="Cumple al menos un criterio: 2 o más caídas en el último año, una caída que requirió atención médica, marcha de 6 m en más de 7,5 s (menos de 0,8 m/s), o TUG mayor a 20 s"/>
+          <Extension extender="recomendapi" name="value_hint:no"
+                     value="No refiere ninguno de esos criterios. No haberse hecho la prueba TUG, o no conocer su resultado, no cuenta como criterio de riesgo"/>
+          <Extension extender="recomendapi" name="value_hint:indeterminate"
+                     value="No sabe o no recuerda si se ha caído en el último año"/>
+          <SimplePredicate field="banda_sppb" operator="equal" value="7-9"/>
+
+          <Node id="sppb_7_9_riesgo_si" score="C+">
+            <Extension extender="recomendapi" name="description"
+                       value="Pasaporte C+. Componentes (Vivifrail): fuerza, equilibrio, marcha, aeróbico, flexibilidad. Minutos por sesión: 45–60 (supuesto del prototipo). Hasta 5 sesiones por semana según disponibilidad (supuesto del prototipo). Riesgo de caídas: realizar los ejercicios con supervisión y apoyo seguro."/>
+            <SimplePredicate field="riesgo_caidas" operator="equal" value="si"/>
+          </Node>
+
+          <Node id="sppb_7_9_riesgo_no" score="C">
+            <Extension extender="recomendapi" name="description"
+                       value="Pasaporte C. Componentes (Vivifrail): fuerza, equilibrio, marcha, aeróbico, flexibilidad. Minutos por sesión: 45–60 (supuesto del prototipo). Hasta 5 sesiones por semana según disponibilidad (supuesto del prototipo)."/>
+            <SimplePredicate field="riesgo_caidas" operator="equal" value="no"/>
+          </Node>
+
+          <Node id="sppb_7_9_riesgo_indet" score="C+">
+            <Extension extender="recomendapi" name="description"
+                       value="Pasaporte C+. Componentes (Vivifrail): fuerza, equilibrio, marcha, aeróbico, flexibilidad. Minutos por sesión: 45–60 (supuesto del prototipo). Hasta 5 sesiones por semana según disponibilidad (supuesto del prototipo). Riesgo de caídas: realizar los ejercicios con supervisión y apoyo seguro. El riesgo de caídas no pudo confirmarse; por precaución se aplica la versión con riesgo."/>
+            <SimplePredicate field="riesgo_caidas" operator="equal" value="indeterminate"/>
+          </Node>
+        </Node>
+
+        <Node id="sppb_10_12">
+          <Extension extender="recomendapi" name="question"
+                     value="En el último año, ¿se ha caído dos o más veces, o alguna caída necesitó atención médica? ¿Le han dicho que camina lento? Y si se ha hecho la prueba TUG (levantarse y caminar), ¿le salió alta?"/>
+          <Extension extender="recomendapi" name="label"
+                     value="Riesgo de caídas"/>
+          <Extension extender="recomendapi" name="input_field"
+                     value="riesgo_caidas"/>
+          <Extension extender="recomendapi" name="allowed_values"
+                     value="si,no,indeterminate"/>
+          <Extension extender="recomendapi" name="value_hint:si"
+                     value="Cumple al menos un criterio: 2 o más caídas en el último año, una caída que requirió atención médica, marcha de 6 m en más de 7,5 s (menos de 0,8 m/s), o TUG mayor a 20 s"/>
+          <Extension extender="recomendapi" name="value_hint:no"
+                     value="No refiere ninguno de esos criterios. No haberse hecho la prueba TUG, o no conocer su resultado, no cuenta como criterio de riesgo"/>
+          <Extension extender="recomendapi" name="value_hint:indeterminate"
+                     value="No sabe o no recuerda si se ha caído en el último año"/>
+          <SimplePredicate field="banda_sppb" operator="equal" value="10-12"/>
+
+          <Node id="sppb_10_12_riesgo_si" score="D">
+            <Extension extender="recomendapi" name="description"
+                       value="Pasaporte D. Componentes (Vivifrail): fuerza, equilibrio, marcha, aeróbico, flexibilidad. Minutos por sesión: 45–60 (supuesto del prototipo). Hasta 5 sesiones por semana según disponibilidad (supuesto del prototipo). Riesgo de caídas: realizar los ejercicios con supervisión y apoyo seguro."/>
+            <SimplePredicate field="riesgo_caidas" operator="equal" value="si"/>
+          </Node>
+
+          <Node id="sppb_10_12_riesgo_no" score="D">
+            <Extension extender="recomendapi" name="description"
+                       value="Pasaporte D. Componentes (Vivifrail): fuerza, equilibrio, marcha, aeróbico, flexibilidad. Minutos por sesión: 45–60 (supuesto del prototipo). Hasta 5 sesiones por semana según disponibilidad (supuesto del prototipo)."/>
+            <SimplePredicate field="riesgo_caidas" operator="equal" value="no"/>
+          </Node>
+
+          <Node id="sppb_10_12_riesgo_indet" score="D">
+            <Extension extender="recomendapi" name="description"
+                       value="Pasaporte D. Componentes (Vivifrail): fuerza, equilibrio, marcha, aeróbico, flexibilidad. Minutos por sesión: 45–60 (supuesto del prototipo). Hasta 5 sesiones por semana según disponibilidad (supuesto del prototipo). Riesgo de caídas: realizar los ejercicios con supervisión y apoyo seguro. El riesgo de caídas no pudo confirmarse; por precaución se aplica la versión con riesgo."/>
+            <SimplePredicate field="riesgo_caidas" operator="equal" value="indeterminate"/>
+          </Node>
+        </Node>
+
+        <Node id="sppb_indet">
+          <Extension extender="recomendapi" name="question"
+                     value="¿Sabe cuántos segundos tarda en caminar 6 metros a su paso habitual?"/>
+          <Extension extender="recomendapi" name="label"
+                     value="Marcha de 6 metros"/>
+          <Extension extender="recomendapi" name="input_field"
+                     value="marcha_6m"/>
+          <Extension extender="recomendapi" name="allowed_values"
+                     value="lenta,intermedia,normal,indeterminate"/>
+          <Extension extender="recomendapi" name="value_hint:lenta"
+                     value="Más de 7,5 segundos en 6 metros"/>
+          <Extension extender="recomendapi" name="value_hint:intermedia"
+                     value="Entre 6 y 7,5 segundos"/>
+          <Extension extender="recomendapi" name="value_hint:normal"
+                     value="Menos de 6 segundos"/>
+          <SimplePredicate field="banda_sppb" operator="equal" value="indeterminate"/>
+
+          <Node id="marcha_lenta" score="B+">
+            <Extension extender="recomendapi" name="description"
+                       value="Pasaporte B+. Componentes (Vivifrail): fuerza, equilibrio, marcha, flexibilidad. Minutos por sesión: 45–60 (supuesto del prototipo). Hasta 5 sesiones por semana según disponibilidad (supuesto del prototipo). Riesgo de caídas: realizar los ejercicios con supervisión y apoyo seguro. Pasaporte estimado por velocidad de marcha (supuesto del prototipo); se sugiere medir el SPPB."/>
+            <SimplePredicate field="marcha_6m" operator="equal" value="lenta"/>
+          </Node>
+
+          <Node id="marcha_intermedia">
+            <Extension extender="recomendapi" name="question"
+                       value="En el último año, ¿se ha caído dos o más veces, o alguna caída necesitó atención médica? ¿Le han dicho que camina lento? Y si se ha hecho la prueba TUG (levantarse y caminar), ¿le salió alta?"/>
+            <Extension extender="recomendapi" name="label"
+                       value="Riesgo de caídas"/>
+            <Extension extender="recomendapi" name="input_field"
+                       value="riesgo_caidas"/>
+            <Extension extender="recomendapi" name="allowed_values"
+                       value="si,no,indeterminate"/>
+            <Extension extender="recomendapi" name="value_hint:si"
+                       value="Cumple al menos un criterio: 2 o más caídas en el último año, una caída que requirió atención médica, marcha de 6 m en más de 7,5 s (menos de 0,8 m/s), o TUG mayor a 20 s"/>
+            <Extension extender="recomendapi" name="value_hint:no"
+                       value="No refiere ninguno de esos criterios. No haberse hecho la prueba TUG, o no conocer su resultado, no cuenta como criterio de riesgo"/>
+            <Extension extender="recomendapi" name="value_hint:indeterminate"
+                       value="No sabe o no recuerda si se ha caído en el último año"/>
+            <SimplePredicate field="marcha_6m" operator="equal" value="intermedia"/>
+
+            <Node id="marcha_intermedia_riesgo_si" score="C+">
+              <Extension extender="recomendapi" name="description"
+                         value="Pasaporte C+. Componentes (Vivifrail): fuerza, equilibrio, marcha, aeróbico, flexibilidad. Minutos por sesión: 45–60 (supuesto del prototipo). Hasta 5 sesiones por semana según disponibilidad (supuesto del prototipo). Riesgo de caídas: realizar los ejercicios con supervisión y apoyo seguro. Pasaporte estimado por velocidad de marcha (supuesto del prototipo); se sugiere medir el SPPB."/>
+              <SimplePredicate field="riesgo_caidas" operator="equal" value="si"/>
+            </Node>
+
+            <Node id="marcha_intermedia_riesgo_no" score="C">
+              <Extension extender="recomendapi" name="description"
+                         value="Pasaporte C. Componentes (Vivifrail): fuerza, equilibrio, marcha, aeróbico, flexibilidad. Minutos por sesión: 45–60 (supuesto del prototipo). Hasta 5 sesiones por semana según disponibilidad (supuesto del prototipo). Pasaporte estimado por velocidad de marcha (supuesto del prototipo); se sugiere medir el SPPB."/>
+              <SimplePredicate field="riesgo_caidas" operator="equal" value="no"/>
+            </Node>
+
+            <Node id="marcha_intermedia_riesgo_indet" score="C+">
+              <Extension extender="recomendapi" name="description"
+                         value="Pasaporte C+. Componentes (Vivifrail): fuerza, equilibrio, marcha, aeróbico, flexibilidad. Minutos por sesión: 45–60 (supuesto del prototipo). Hasta 5 sesiones por semana según disponibilidad (supuesto del prototipo). Riesgo de caídas: realizar los ejercicios con supervisión y apoyo seguro. El riesgo de caídas no pudo confirmarse; por precaución se aplica la versión con riesgo. Pasaporte estimado por velocidad de marcha (supuesto del prototipo); se sugiere medir el SPPB."/>
+              <SimplePredicate field="riesgo_caidas" operator="equal" value="indeterminate"/>
+            </Node>
+          </Node>
+
+          <Node id="marcha_normal">
+            <Extension extender="recomendapi" name="question"
+                       value="En el último año, ¿se ha caído dos o más veces, o alguna caída necesitó atención médica? ¿Le han dicho que camina lento? Y si se ha hecho la prueba TUG (levantarse y caminar), ¿le salió alta?"/>
+            <Extension extender="recomendapi" name="label"
+                       value="Riesgo de caídas"/>
+            <Extension extender="recomendapi" name="input_field"
+                       value="riesgo_caidas"/>
+            <Extension extender="recomendapi" name="allowed_values"
+                       value="si,no,indeterminate"/>
+            <Extension extender="recomendapi" name="value_hint:si"
+                       value="Cumple al menos un criterio: 2 o más caídas en el último año, una caída que requirió atención médica, marcha de 6 m en más de 7,5 s (menos de 0,8 m/s), o TUG mayor a 20 s"/>
+            <Extension extender="recomendapi" name="value_hint:no"
+                       value="No refiere ninguno de esos criterios. No haberse hecho la prueba TUG, o no conocer su resultado, no cuenta como criterio de riesgo"/>
+            <Extension extender="recomendapi" name="value_hint:indeterminate"
+                       value="No sabe o no recuerda si se ha caído en el último año"/>
+            <SimplePredicate field="marcha_6m" operator="equal" value="normal"/>
+
+            <Node id="marcha_normal_riesgo_si" score="D">
+              <Extension extender="recomendapi" name="description"
+                         value="Pasaporte D. Componentes (Vivifrail): fuerza, equilibrio, marcha, aeróbico, flexibilidad. Minutos por sesión: 45–60 (supuesto del prototipo). Hasta 5 sesiones por semana según disponibilidad (supuesto del prototipo). Riesgo de caídas: realizar los ejercicios con supervisión y apoyo seguro. Pasaporte estimado por velocidad de marcha (supuesto del prototipo); se sugiere medir el SPPB."/>
+              <SimplePredicate field="riesgo_caidas" operator="equal" value="si"/>
+            </Node>
+
+            <Node id="marcha_normal_riesgo_no" score="D">
+              <Extension extender="recomendapi" name="description"
+                         value="Pasaporte D. Componentes (Vivifrail): fuerza, equilibrio, marcha, aeróbico, flexibilidad. Minutos por sesión: 45–60 (supuesto del prototipo). Hasta 5 sesiones por semana según disponibilidad (supuesto del prototipo). Pasaporte estimado por velocidad de marcha (supuesto del prototipo); se sugiere medir el SPPB."/>
+              <SimplePredicate field="riesgo_caidas" operator="equal" value="no"/>
+            </Node>
+
+            <Node id="marcha_normal_riesgo_indet" score="D">
+              <Extension extender="recomendapi" name="description"
+                         value="Pasaporte D. Componentes (Vivifrail): fuerza, equilibrio, marcha, aeróbico, flexibilidad. Minutos por sesión: 45–60 (supuesto del prototipo). Hasta 5 sesiones por semana según disponibilidad (supuesto del prototipo). Riesgo de caídas: realizar los ejercicios con supervisión y apoyo seguro. El riesgo de caídas no pudo confirmarse; por precaución se aplica la versión con riesgo. Pasaporte estimado por velocidad de marcha (supuesto del prototipo); se sugiere medir el SPPB."/>
+              <SimplePredicate field="riesgo_caidas" operator="equal" value="indeterminate"/>
+            </Node>
+          </Node>
+
+          <Node id="marcha_indet" score="evaluacion_pendiente">
+            <Extension extender="recomendapi" name="description"
+                       value="Falta el SPPB y la velocidad de marcha: medir alguno de los dos antes de asignar un pasaporte."/>
+            <SimplePredicate field="marcha_6m" operator="equal" value="indeterminate"/>
+          </Node>
+        </Node>
+      </Node>
+    </Node>
+
+  </TreeModel>
+</PMML>

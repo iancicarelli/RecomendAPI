@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PMML version="4.4" xmlns="http://www.dmg.org/PMML-4_4">
+  <Header>
+    <Extension extender="recomendapi" name="domain" value="Árbol mínimo de prueba."/>
+    <Application name="Mini" version="0.1"/>
+  </Header>
+  <DataDictionary numberOfFields="3">
+    <DataField name="color" optype="categorical" dataType="string">
+      <Value value="rojo"/><Value value="azul"/><Value value="indeterminate"/>
+    </DataField>
+    <DataField name="talla" optype="categorical" dataType="string">
+      <Value value="rojo"/><Value value="grande"/><Value value="chica"/><Value value="indeterminate"/>
+    </DataField>
+    <DataField name="salida" optype="categorical" dataType="string">
+      <Value value="X"/><Value value="Y"/><Value value="Z"/>
+    </DataField>
+  </DataDictionary>
+  <TreeModel modelName="Mini" functionName="classification">
+    <MiningSchema>
+      <MiningField name="color"/>
+      <MiningField name="talla"/>
+      <MiningField name="salida" usageType="target"/>
+    </MiningSchema>
+    <Node id="root">
+      <Extension extender="recomendapi" name="question" value="¿Color?"/>
+      <Extension extender="recomendapi" name="label" value="Color"/>
+      <Extension extender="recomendapi" name="input_field" value="color"/>
+      <Extension extender="recomendapi" name="allowed_values" value="rojo,azul,indeterminate"/>
+      <Extension extender="recomendapi" name="value_hint:rojo" value="Es rojo"/>
+      <True/>
+      <Node id="rojo">
+        <Extension extender="recomendapi" name="question" value="¿Talla?"/>
+        <Extension extender="recomendapi" name="label" value="Talla"/>
+        <Extension extender="recomendapi" name="input_field" value="talla"/>
+        <Extension extender="recomendapi" name="allowed_values" value="rojo,grande,chica,indeterminate"/>
+        <SimplePredicate field="color" operator="equal" value="rojo"/>
+        <Node id="rojo_rojo" score="X">
+          <Extension extender="recomendapi" name="description" value="Hoja X."/>
+          <SimplePredicate field="talla" operator="equal" value="rojo"/>
+        </Node>
+        <Node id="grande" score="Y">
+          <Extension extender="recomendapi" name="description" value="Hoja Y."/>
+          <SimplePredicate field="talla" operator="equal" value="grande"/>
+        </Node>
+        <Node id="chica" score="Z">
+          <Extension extender="recomendapi" name="description" value="Hoja Z."/>
+          <SimplePredicate field="talla" operator="equal" value="chica"/>
+        </Node>
+      </Node>
+      <Node id="azul" score="Z">
+        <Extension extender="recomendapi" name="description" value="Hoja azul."/>
+        <SimplePredicate field="color" operator="equal" value="azul"/>
+      </Node>
+    </Node>
+  </TreeModel>
+</PMML>

@@ -1,0 +1,2 @@
+# Opcional: entrada por voz con transcripción local.
+faster-whisper>=1.0
