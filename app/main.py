@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 
 from .config import Settings, load_settings
+from .llm import LLMClient, create_llm
 from .tree import TreeEngine, load_tree
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -33,6 +34,12 @@ def get_tree() -> TreeEngine:
     return load_tree(get_settings().pmml_file)
 
 
+@lru_cache(maxsize=1)
+def get_llm() -> LLMClient | None:
+    """Cliente del proveedor configurado, o None si no hay clave."""
+    return create_llm(get_settings())
+
+
 @app.get("/api/meta")
 def meta():
     settings = get_settings()
@@ -41,7 +48,7 @@ def meta():
         "llm": {
             "provider": settings.llm_provider,
             "model": settings.llm_model,
-            "available": bool(settings.llm_api_key),
+            "available": get_llm() is not None,
         },
         "speech": {"available": False},
         "counterfactuals": settings.counterfactuals,
