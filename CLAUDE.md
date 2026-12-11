@@ -43,7 +43,25 @@ Prototipo que recomienda un plan semanal de ejercicio para personas de 60 años 
 - Caso de contrafactual: SPPB 4–6 con dos caídas → B+; "¿y si no me hubiera caído?" → B.
 - `docs/trabajo_final/` contiene las especificaciones del ramo (M1–M10) y la hoja de ruta: historial de referencia, no instrucciones para `develop`.
 
+## Foco de la comparación `main` / `develop`
+
+- En `develop`, **las reglas son datos** (PMML intercambiable), no código.
+- **El LLM queda contenido**: no elimina las alucinaciones, las contiene. La decisión la calcula el árbol; la interpretación usa valores cerrados, se valida y la persona la confirma; toda redacción (`recommend` y `whatif_explain`) pasa por `check_fidelity` y, si no es fiel, se usa el texto del árbol.
+- Matiz: `main` tampoco deja decidir al LLM. La diferencia es dónde vive la regla y cuánto dominio hay en código y prompts.
+- La latencia está pendiente de medir.
+- Detalle en `docs/comparacion_main_develop.md`.
+
+## Referencias y diagramas
+
+- Paper: `docs/xiao_et_al_ENASE_2026.pdf` (Xiao et al., *Engineering Control in LLM-Based Recommender Systems*, ENASE 2026, CC BY-NC-ND 4.0). Diapositivas: `docs/Engineering_Control_LLM_Recommender_Systems_v05.pdf`.
+- Diagramas en `docs/develop/diagramas/`: C4 nivel 1–3 (`c4_*.puml`, con PlantUML local) y flujo con archify (`flujo_develop.archify.json` → `.html` y `.svg`), más su versión PlantUML (`flujo_develop_plantuml.puml`).
+
+## LLM configurado
+
+- OpenRouter con el modelo `openai/gpt-6-luna`. La clave vive solo en `.env` (ignorado por git). `.env.example` mantiene los valores por defecto.
+
 ## Estado al 11-12-2026
 
-- Pendiente de commit del usuario: `README.md` de `develop`, `docs/develop/especificacion_develop.md` y este archivo.
-- Siguiente: **D0 y D1** de la especificación.
+- D0–D9 hechos. 146 pruebas pasan.
+- Cerrada la brecha de fidelidad: `recommend` pasa por `check_fidelity` y el resultado queda en la respuesta y en la sesión (`recommendation_fidelity`).
+- Los PDF de `docs/` van al repositorio. **Este archivo (`CLAUDE.md`) no**: está en `.gitignore` y se saca del índice con `git rm --cached CLAUDE.md` (lo hace el usuario).

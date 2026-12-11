@@ -1,0 +1,75 @@
+@startuml c4_3_componentes
+!include <C4/C4_Component>
+
+title RecomendAPI (develop) — Nivel 3: componentes de la API
+
+AddElementTag("llm", $bgColor="#b85c00", $borderColor="#7a3d00", $legendText="usa el LLM")
+
+Container(ui, "Interfaz web", "static/index.html")
+System_Ext(llm_ext, "Proveedor LLM", "OpenRouter o Gemini")
+ContainerDb(pmml, "Árboles PMML", "tree/*.pmml")
+ContainerDb(prompts, "Prompts", "prompts/*.prompt")
+ContainerDb(catalog, "Catálogo", "catalog/*.json")
+ContainerDb(sessions_db, "Sesiones", "results/sessions/*.json")
+
+Container_Boundary(api, "API (app/)") {
+  Component(main, "main", "FastAPI", "Rutas y errores. Recorre el árbol de nuevo antes de recomendar.")
+  Component(config, "config", "Python", "Lee .env sin efectos al importar.")
+  Component(sessions, "sessions", "Python", "Registro JSON de cada sesión.")
+  Component(interview, "interview", "Python", "Interpreta una respuesta (prompts interpret y clarify). Salida inválida = aclaración.", $tags="llm")
+  Component(recommender, "recommender", "Python", "Redacta la decisión (prompt recommend). Sin LLM o si no es fiel: texto del árbol.", $tags="llm")
+  Component(counterfactual, "counterfactual", "Python", "Sensibilidad sin LLM. «¿Y si…?»: whatif_extract y whatif_explain.", $tags="llm")
+  Component(fidelity, "fidelity", "Python", "Rechaza decisiones o números que no vienen de los hechos.")
+  Component(prompting, "prompting", "Python", "Carga y rellena plantillas; formatea el dominio desde el PMML.")
+  Component(engine, "tree/engine", "Python", "TreeEngine: lee el PMML, traverse(answers), huella SHA-256.")
+  Component(validator, "tree/validator", "Python", "Valida el PMML al cargarlo y reporta todos los errores.")
+  Component(plan, "plan", "Python", "Plan semanal determinista desde el pasaporte.")
+  Component(speech, "speech", "faster-whisper", "Transcripción local; carga perezosa del modelo.")
+  Component(factory, "llm/factory", "Python", "create_llm según LLM_PROVIDER; None si no hay clave.")
+  Component(openrouter, "llm/openrouter", "requests", "Cliente OpenRouter.")
+  Component(gemini, "llm/gemini", "google-genai", "Cliente Gemini.")
+  Component(retry, "llm/retry", "Python", "2 reintentos ante 429, 5xx, timeout o conexión.")
+}
+
+Rel(ui, main, "JSON/HTTP")
+Rel(main, config, "load_settings")
+Rel(main, validator, "load_tree")
+Rel(main, engine, "traverse")
+Rel(main, interview, "interpret")
+Rel(main, recommender, "recommend")
+Rel(main, counterfactual, "sensitivity, what_if")
+Rel(main, plan, "build_plan")
+Rel(main, sessions, "save, load")
+Rel(main, speech, "transcribe")
+Rel(main, factory, "create_llm")
+
+Rel(validator, engine, "construye")
+Rel(engine, pmml, "lee")
+Rel(interview, engine, "valores permitidos")
+Rel(interview, prompting, "render_prompt")
+Rel(recommender, engine, "nodos y hojas")
+Rel(recommender, prompting, "render_prompt")
+Rel(recommender, fidelity, "check_fidelity")
+Rel(counterfactual, engine, "traverse con cambios")
+Rel(counterfactual, recommender, "describe_path")
+Rel(counterfactual, fidelity, "check_fidelity")
+Rel(counterfactual, prompting, "render_prompt")
+Rel(prompting, prompts, "lee")
+Rel(plan, catalog, "lee")
+Rel(sessions, sessions_db, "escribe")
+Rel(sessions, config, "ROOT_DIR")
+
+Rel(factory, config, "Settings")
+Rel(factory, openrouter, "crea")
+Rel(factory, gemini, "crea")
+Rel(openrouter, retry, "call_with_retry")
+Rel(gemini, retry, "call_with_retry")
+Rel(openrouter, llm_ext, "HTTPS")
+Rel(gemini, llm_ext, "HTTPS")
+
+Rel_D(interview, factory, "LLMClient (inyectado)")
+Rel_D(recommender, factory, "LLMClient (inyectado)")
+Rel_D(counterfactual, factory, "LLMClient (inyectado)")
+
+SHOW_LEGEND()
+@enduml

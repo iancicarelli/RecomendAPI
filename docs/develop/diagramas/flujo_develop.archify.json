@@ -1,0 +1,498 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "RecomendAPI (develop): el árbol decide, el LLM interpreta y redacta, la persona confirma",
+    "locale": "es",
+    "quality_profile": "showcase",
+    "output": "docs/develop/diagramas/flujo_develop.html",
+    "repository": {
+      "url": "git@github.com:iancicarelli/RecomendAPI.git",
+      "link_mode": "local-only",
+      "revision": "0f4490ad016bc9facac849fe747c3f1ccc103723"
+    },
+    "legend": {
+      "entries": {
+        "external": {
+          "label": "Persona"
+        },
+        "frontend": {
+          "label": "Interfaz web"
+        },
+        "cloud": {
+          "label": "LLM (propone o redacta)"
+        },
+        "backend": {
+          "label": "Determinista (decide)"
+        },
+        "security": {
+          "label": "Comprobación o respaldo"
+        },
+        "database": {
+          "label": "Registro"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "persona",
+      "label": "Persona mayor"
+    },
+    {
+      "id": "det",
+      "label": "Determinista: árbol PMML"
+    },
+    {
+      "id": "llm",
+      "label": "LLM: interpreta y redacta"
+    },
+    {
+      "id": "checks",
+      "label": "Fidelidad y respaldo",
+      "variant": "exception"
+    },
+    {
+      "id": "store",
+      "label": "Traza"
+    }
+  ],
+  "phases": [
+    {
+      "id": "entrevista",
+      "label": "Entrevista",
+      "fromCol": 0,
+      "toCol": 2
+    },
+    {
+      "id": "recomendacion",
+      "label": "Recomendación",
+      "fromCol": 3,
+      "toCol": 3,
+      "variant": "emphasis"
+    },
+    {
+      "id": "hipotesis",
+      "label": "¿Qué pasaría si…?",
+      "fromCol": 4,
+      "toCol": 5,
+      "variant": "dashed"
+    }
+  ],
+  "mainPath": [
+    "persona",
+    "revisa",
+    "interpret",
+    "confirma",
+    "arbol",
+    "recommend",
+    "sesion"
+  ],
+  "nodes": [
+    {
+      "id": "persona",
+      "lane": "persona",
+      "col": 0,
+      "type": "external",
+      "label": "Habla o escribe",
+      "sublabel": "una pregunta por nodo",
+      "sources": [
+        {
+          "path": "static/index.html",
+          "line": 290,
+          "label": "entrevista"
+        }
+      ]
+    },
+    {
+      "id": "revisa",
+      "lane": "persona",
+      "col": 1,
+      "type": "frontend",
+      "label": "Revisa el texto",
+      "sublabel": "voz: faster-whisper local",
+      "sources": [
+        {
+          "path": "static/index.html",
+          "line": 653,
+          "end_line": 698,
+          "label": "revisión"
+        },
+        {
+          "path": "app/speech.py",
+          "line": 32,
+          "label": "Transcriber"
+        },
+        {
+          "path": "app/main.py",
+          "line": 356,
+          "label": "/api/transcribe"
+        }
+      ],
+      "tag": "no es un LLM",
+      "explanation": "La voz se transcribe en el equipo con faster-whisper (app/speech.py, /api/transcribe). No es un LLM: solo convierte audio en texto. El texto vuelve a la caja de respuesta y la persona lo revisa antes de enviarlo, porque Whisper se equivoca."
+    },
+    {
+      "id": "interpret",
+      "lane": "llm",
+      "col": 1,
+      "type": "cloud",
+      "label": "interpret / clarify",
+      "sublabel": "propone un valor permitido",
+      "explanation": "El LLM propone qué valor permitido del nodo corresponde a lo que dijo la persona. Si la salida es inválida, cuenta como una aclaración más (prompt clarify).",
+      "sources": [
+        {
+          "path": "app/interview.py",
+          "line": 87,
+          "end_line": 123,
+          "label": "interpret"
+        },
+        {
+          "path": "app/interview.py",
+          "line": 50,
+          "label": "validate_interpretation"
+        }
+      ]
+    },
+    {
+      "id": "confirma",
+      "lane": "persona",
+      "col": 2,
+      "type": "frontend",
+      "label": "Confirma",
+      "sublabel": "acepta o corrige",
+      "sources": [
+        {
+          "path": "static/index.html",
+          "line": 403,
+          "label": "confirmAnswer"
+        }
+      ]
+    },
+    {
+      "id": "arbol",
+      "lane": "det",
+      "col": 2,
+      "type": "backend",
+      "label": "Árbol PMML decide",
+      "sublabel": "traverse(answers)",
+      "tag": "pregunta el nodo siguiente",
+      "sources": [
+        {
+          "path": "app/tree/engine.py",
+          "line": 335,
+          "label": "traverse"
+        },
+        {
+          "path": "app/main.py",
+          "line": 201,
+          "label": "/api/next"
+        }
+      ],
+      "explanation": "Con las respuestas confirmadas, traverse(answers) devuelve la decisión o el nodo que falta. Si falta un nodo, la interfaz hace esa pregunta y el ciclo se repite hasta llegar a una hoja. El servidor no guarda la entrevista: vuelve a recorrer el árbol en cada llamada."
+    },
+    {
+      "id": "recommend",
+      "lane": "llm",
+      "col": 3,
+      "type": "cloud",
+      "label": "recommend",
+      "sublabel": "redacta la decisión",
+      "sources": [
+        {
+          "path": "app/recommender.py",
+          "line": 74,
+          "end_line": 91,
+          "label": "recommend"
+        }
+      ],
+      "explanation": "El LLM redacta la decisión del árbol. Su texto pasa por check_fidelity: debe nombrar la decisión del árbol, no puede nombrar otra ni usar números que no estén en los hechos. Si no es fiel, se usa el texto del árbol."
+    },
+    {
+      "id": "texto_arbol",
+      "lane": "checks",
+      "col": 3,
+      "type": "security",
+      "label": "Texto del árbol",
+      "sublabel": "sin LLM, si falla o no es fiel",
+      "sources": [
+        {
+          "path": "app/recommender.py",
+          "line": 58,
+          "label": "tree_recommendation"
+        },
+        {
+          "path": "app/fidelity.py",
+          "line": 53,
+          "label": "check_fidelity"
+        }
+      ]
+    },
+    {
+      "id": "sesion",
+      "lane": "store",
+      "col": 3,
+      "type": "database",
+      "label": "Sesión JSON",
+      "sublabel": "ruta, evidencia, modalidad",
+      "sources": [
+        {
+          "path": "app/sessions.py",
+          "line": 38,
+          "label": "build_record"
+        },
+        {
+          "path": "app/main.py",
+          "line": 231,
+          "label": "/api/recommend"
+        }
+      ]
+    },
+    {
+      "id": "pregunta",
+      "lane": "persona",
+      "col": 4,
+      "type": "external",
+      "label": "¿Y si…?",
+      "sublabel": "pregunta en sus palabras",
+      "sources": [
+        {
+          "path": "app/main.py",
+          "line": 303,
+          "label": "/api/whatif/extract"
+        }
+      ]
+    },
+    {
+      "id": "extract",
+      "lane": "llm",
+      "col": 4,
+      "type": "cloud",
+      "label": "whatif_extract",
+      "sublabel": "propone cambios de campos",
+      "sources": [
+        {
+          "path": "app/counterfactual.py",
+          "line": 150,
+          "label": "extract_whatif"
+        },
+        {
+          "path": "app/counterfactual.py",
+          "line": 117,
+          "label": "validate_extraction"
+        }
+      ]
+    },
+    {
+      "id": "confirma_h",
+      "lane": "persona",
+      "col": 5,
+      "type": "frontend",
+      "label": "Confirma la hipótesis",
+      "sublabel": "acepta los cambios",
+      "sources": [
+        {
+          "path": "static/index.html",
+          "line": 199,
+          "label": "confirmar hipótesis"
+        }
+      ]
+    },
+    {
+      "id": "arbol_h",
+      "lane": "det",
+      "col": 5,
+      "type": "backend",
+      "label": "Árbol recalcula",
+      "sublabel": "mismo árbol, con cambios",
+      "sources": [
+        {
+          "path": "app/counterfactual.py",
+          "line": 228,
+          "end_line": 238,
+          "label": "what_if"
+        }
+      ]
+    },
+    {
+      "id": "explain",
+      "lane": "llm",
+      "col": 5,
+      "type": "cloud",
+      "label": "whatif_explain",
+      "sublabel": "narra el resultado",
+      "sources": [
+        {
+          "path": "app/counterfactual.py",
+          "line": 255,
+          "end_line": 271,
+          "label": "whatif_explain"
+        }
+      ]
+    },
+    {
+      "id": "fidelidad",
+      "lane": "checks",
+      "col": 5,
+      "type": "security",
+      "label": "Comprobación de fidelidad",
+      "sublabel": "decisiones y números",
+      "sources": [
+        {
+          "path": "app/fidelity.py",
+          "line": 53,
+          "label": "check_fidelity"
+        },
+        {
+          "path": "app/counterfactual.py",
+          "line": 277,
+          "end_line": 287,
+          "label": "uso"
+        }
+      ]
+    },
+    {
+      "id": "plantilla",
+      "lane": "checks",
+      "col": 4,
+      "type": "security",
+      "label": "Plantilla",
+      "sublabel": "si se rechaza o no hay LLM",
+      "sources": [
+        {
+          "path": "app/counterfactual.py",
+          "line": 207,
+          "label": "template_narration"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-texto",
+      "from": "persona",
+      "to": "revisa",
+      "variant": "default",
+      "label": "texto o voz"
+    },
+    {
+      "id": "e-interp",
+      "from": "revisa",
+      "to": "interpret",
+      "label": "texto",
+      "variant": "default"
+    },
+    {
+      "id": "e-propone",
+      "from": "interpret",
+      "to": "confirma",
+      "label": "valor propuesto",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-decide",
+      "from": "confirma",
+      "to": "arbol",
+      "label": "valor confirmado",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-redacta",
+      "from": "arbol",
+      "to": "recommend",
+      "label": "decisión",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-sinllm",
+      "from": "arbol",
+      "to": "texto_arbol",
+      "label": "sin LLM",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "e-nofiel",
+      "from": "recommend",
+      "to": "texto_arbol",
+      "label": "no fiel",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "e-guarda",
+      "from": "recommend",
+      "to": "sesion",
+      "label": "guarda",
+      "variant": "default"
+    },
+    {
+      "id": "e-guarda2",
+      "from": "texto_arbol",
+      "to": "sesion",
+      "variant": "default"
+    },
+    {
+      "id": "e-pregunta",
+      "from": "pregunta",
+      "to": "extract",
+      "label": "texto y evidencia",
+      "variant": "default"
+    },
+    {
+      "id": "e-cambios",
+      "from": "extract",
+      "to": "confirma_h",
+      "label": "cambios propuestos",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-recalcula",
+      "from": "confirma_h",
+      "to": "arbol_h",
+      "label": "cambios confirmados",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-narra",
+      "from": "arbol_h",
+      "to": "explain",
+      "label": "antes y después",
+      "variant": "default"
+    },
+    {
+      "id": "e-comprueba",
+      "from": "explain",
+      "to": "fidelidad",
+      "label": "narración",
+      "variant": "security"
+    },
+    {
+      "id": "e-rechazo",
+      "from": "fidelidad",
+      "to": "plantilla",
+      "label": "rechazada",
+      "variant": "security",
+      "role": "error"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Quién decide",
+      "items": [
+        "Solo el árbol PMML elige la rama y la decisión",
+        "El servidor recorre el árbol de nuevo antes de recomendar",
+        "Si falta un nodo, se repite la entrevista: una pregunta por nodo"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Cómo se contiene al LLM",
+      "items": [
+        "Valores cerrados, validados y confirmados por la persona",
+        "La recomendación y la narración «¿y si…?» pasan por la comprobación de fidelidad"
+      ]
+    }
+  ]
+}

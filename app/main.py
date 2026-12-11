@@ -260,7 +260,7 @@ def recommend(
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
 
-    text, source = recommender.recommend(llm, engine, result)
+    text, source, fidelity = recommender.recommend(llm, engine, result)
     values, evidence = split_answers(engine, body.answers)
     sensitivity = (
         counterfactual.sensitivity(engine, values, evidence) if settings.counterfactuals else None
@@ -271,6 +271,7 @@ def recommend(
         conversation=body.conversation,
         recommendation=text,
         recommendation_source=source,
+        recommendation_fidelity=fidelity,
         modalities=dict(body.input_modalities),
         llm_provider=settings.llm_provider,
         llm_model=llm.model if llm is not None else None,
@@ -285,6 +286,7 @@ def recommend(
         "result": result,
         "recommendation": text,
         "recommendation_source": source,
+        "recommendation_fidelity": fidelity,
         "session_id": session_id,
     }
     if sensitivity is not None:

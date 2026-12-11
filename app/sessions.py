@@ -47,6 +47,7 @@ def build_record(
     llm_model: str | None,
     counterfactuals: Any = None,
     plan: dict[str, Any] | None = None,
+    recommendation_fidelity: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     path = result.get("path", [])
     return {
@@ -62,6 +63,7 @@ def build_record(
         "conversation": conversation,
         "recommendation": recommendation,
         "recommendation_source": recommendation_source,
+        "recommendation_fidelity": recommendation_fidelity,
         "plan": plan,
         "counterfactuals": counterfactuals,
         "what_if": [],

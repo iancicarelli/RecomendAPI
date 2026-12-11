@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "e2d03845-34e8-4d52-b5e6-34b9679e22da",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "/home/ianci/Escritorio/Proyectos-Portafolios/RecomendAPI/docs/develop/diagramas/flujo_develop.archify.json",
+  "output": "/home/ianci/Escritorio/Proyectos-Portafolios/RecomendAPI/docs/develop/diagramas/flujo_develop.html",
+  "specification": {
+    "sha256": "d42a65e702824d9520d0053d843cb0469bef8d0f9b4dbb95f8e3b9f5fdbbdfc2",
+    "bytes": 11718
+  },
+  "artifact": {
+    "sha256": "00e7ce9c2e7daaa1d90cda8ee1273862b9cb91901005e2a3a14f4aea7252a993",
+    "bytes": 971627
+  }
+}

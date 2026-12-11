@@ -1,0 +1,30 @@
+@startuml c4_2_contenedores
+!include <C4/C4_Container>
+
+title RecomendAPI (develop) — Nivel 2: contenedores
+
+Person(persona, "Persona mayor o cuidador")
+
+System_Boundary(sys, "RecomendAPI") {
+  Container(ui, "Interfaz web", "HTML + JS (static/index.html)", "Chat de una pregunta por nodo, grabación de voz, confirmación y «¿qué pasaría si…?». Guarda las respuestas confirmadas.")
+  Container(api, "API", "Python, FastAPI (app/)", "Sin estado de entrevista: vuelve a recorrer el árbol en cada llamada. Orquesta LLM, árbol y fidelidad.")
+  Container(stt, "Motor de voz local", "faster-whisper", "Transcribe el audio en el equipo. No es un LLM.")
+  ContainerDb(pmml, "Árboles PMML", "XML (tree/*.pmml)", "Dominio completo: preguntas, valores permitidos, significados y hojas.")
+  ContainerDb(prompts, "Prompts", "Texto (prompts/*.prompt)", "Plantillas genéricas, sin texto del dominio.")
+  ContainerDb(catalog, "Catálogo", "JSON (catalog/)", "Ejercicios ilustrativos para el plan semanal.")
+  ContainerDb(sessions, "Sesiones", "JSON (results/sessions/)", "Traza: huella del árbol, ruta, evidencia, modalidad y proveedor.")
+}
+
+System_Ext(llm, "Proveedor LLM", "OpenRouter o Gemini (LLM_PROVIDER)")
+
+Rel(persona, ui, "Escribe o habla; confirma")
+Rel(ui, api, "/api/next, interpret, recommend, whatif, transcribe", "JSON/HTTP")
+Rel(api, stt, "Transcribe audio", "en proceso")
+Rel(api, pmml, "Carga y valida al iniciar")
+Rel(api, prompts, "Lee plantillas")
+Rel(api, catalog, "Lee ejercicios")
+Rel(api, sessions, "Escribe y lee")
+Rel(api, llm, "Interpreta y redacta", "HTTPS, 2 reintentos")
+
+SHOW_LEGEND()
+@enduml

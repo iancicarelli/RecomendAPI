@@ -1,0 +1,16 @@
+@startuml c4_1_contexto
+!include <C4/C4_Context>
+
+title RecomendAPI (develop) — Nivel 1: contexto
+
+Person(persona, "Persona mayor o cuidador", "Responde una entrevista por texto o voz y confirma cada respuesta. Usa solo datos ficticios.")
+
+System(recomendapi, "RecomendAPI", "Recomienda un pasaporte Vivifrail y un plan semanal. Un árbol PMML decide; el LLM interpreta y redacta. Incluye el árbol PMML y la transcripción de voz local.")
+
+System_Ext(llm, "Proveedor LLM", "OpenRouter o Gemini, intercambiables con LLM_PROVIDER. Opcional: sin él, la recomendación sale del árbol.")
+
+Rel(persona, recomendapi, "Responde, confirma y pregunta «¿y si…?»", "HTTPS, navegador")
+Rel(recomendapi, llm, "Interpreta respuestas y redacta textos (no decide)", "HTTPS/JSON")
+
+SHOW_LEGEND()
+@enduml

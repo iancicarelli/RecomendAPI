@@ -1,0 +1,67 @@
+@startuml flujo_develop_plantuml
+' Fuente PlantUML equivalente al diagrama de archify (flujo_develop.html).
+title RecomendAPI (develop): el árbol decide, el LLM interpreta y redacta, la persona confirma
+
+|Persona mayor|
+start
+repeat
+  if (¿Responde con voz?) then (sí)
+    |Determinista|
+    :faster-whisper local transcribe
+    (app/speech.py, no es un LLM);
+    |Persona mayor|
+  else (no)
+  endif
+  :Revisa y corrige el texto;
+  |LLM|
+  :interpret / clarify propone
+  un valor permitido del nodo
+  (app/interview.py);
+  note right: Salida inválida = una aclaración más
+  |Persona mayor|
+  :Confirma o corrige el valor;
+  |Determinista|
+  :Árbol PMML: traverse(answers)
+  (app/tree/engine.py);
+repeat while (¿Falta un nodo?) is (sí: siguiente pregunta)
+-> no: hoja;
+if (¿Hay LLM y responde?) then (sí)
+  |LLM|
+  :recommend redacta la decisión
+  (app/recommender.py);
+  |Fidelidad y respaldo|
+  if (check_fidelity: ¿nombra la decisión del árbol, ninguna otra y solo números de los hechos?) then (sí)
+    :Se muestra la redacción del LLM;
+  else (no)
+    :Texto del árbol
+    (tree_recommendation);
+  endif
+else (no)
+  |Fidelidad y respaldo|
+  :Texto del árbol
+  (tree_recommendation);
+endif
+|Traza|
+:Sesión JSON: huella, ruta, evidencia,
+modalidad y proveedor (app/sessions.py);
+
+|Persona mayor|
+:Pregunta «¿y si…?»;
+|LLM|
+:whatif_extract propone cambios
+(con la evidencia de la persona);
+|Persona mayor|
+:Confirma la hipótesis;
+|Determinista|
+:El mismo árbol recalcula con los cambios
+(app/counterfactual.py);
+|LLM|
+:whatif_explain narra antes y después;
+|Fidelidad y respaldo|
+if (check_fidelity: ¿solo decisiones y números de los hechos?) then (sí)
+  :Se muestra la narración del LLM;
+else (no)
+  :Se muestra la plantilla;
+endif
+stop
+@enduml
