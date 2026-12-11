@@ -69,8 +69,8 @@ Qué es de Vivifrail y qué es supuesto: los pasaportes A–D y B+/C+, el SPPB, 
 | D0 | Base de la rama, configuración | ✅ |
 | D1 | Motor PMML, validador, árboles Vivifrail | ✅ |
 | D2 | Cliente LLM intercambiable (OpenRouter/Gemini) con reintentos | ✅ |
-| D3 | Entrevista por la API | ⏳ |
-| D4 | Recomendación y sesión trazable | ⏳ |
+| D3 | Entrevista por la API | ✅ |
+| D4 | Recomendación y sesión trazable | ✅ |
 | D5 | Explicabilidad contrafactual | ⏳ |
 | D6 | Interfaz web conversacional | ⏳ |
 | D7 | Entrada por voz local (faster-whisper) | ⏳ |
