@@ -1,0 +1,56 @@
+@startuml vs_main_develop
+title main vs develop: el mismo principio, dos lugares para la regla
+skinparam rectangleRoundCorner 12
+skinparam defaultTextAlignment center
+skinparam ArrowColor #555555
+skinparam rectangle {
+  BackgroundColor<<llm>> #fde8cc
+  BorderColor<<llm>> #b85c00
+  BackgroundColor<<det>> #d6f5e8
+  BorderColor<<det>> #0f7a55
+  BackgroundColor<<check>> #fde0e4
+  BorderColor<<check>> #b3263b
+  BackgroundColor<<dato>> #e3ecfb
+  BorderColor<<dato>> #2f5ea8
+}
+
+package "main" {
+  rectangle "Formulario o texto libre\n(una sola vez)" as m_in
+  rectangle "Gemini: extract_changes\n(campos escritos en el prompt)" <<llm>> as m_llm1
+  rectangle "pydantic + la persona confirma" <<check>> as m_conf
+  rectangle "Reglas R1–R6\nen Python (app/rules.py)" <<det>> as m_rules
+  rectangle "Gemini: explain" <<llm>> as m_llm2
+  rectangle "is_faithful\n(si falla: plantilla)" <<check>> as m_fid
+  m_in --> m_llm1
+  m_llm1 --> m_conf
+  m_conf --> m_rules : perfil
+  m_rules --> m_llm2 : plan
+  m_llm2 --> m_fid
+}
+
+package "develop" {
+  rectangle "Entrevista: una pregunta por nodo\n(texto o voz local)" as d_in
+  rectangle "LLM: interpret / clarify\n(prompts genéricos)" <<llm>> as d_llm1
+  rectangle "Valores cerrados + la persona confirma" <<check>> as d_conf
+  rectangle "Árbol PMML\ntraverse(answers)" <<det>> as d_tree
+  rectangle "tree/*.pmml\n(el dominio es un dato)" <<dato>> as d_pmml
+  rectangle "LLM: recommend" <<llm>> as d_llm2
+  rectangle "check_fidelity\n(si falla: texto del árbol)" <<check>> as d_fid
+  d_in --> d_llm1
+  d_llm1 --> d_conf
+  d_conf --> d_tree : respuesta
+  d_tree --> d_in : siguiente nodo
+  d_pmml ..> d_tree : PMML_FILE
+  d_pmml ..> d_llm1 : preguntas y valores
+  d_tree --> d_llm2 : decisión
+  d_llm2 --> d_fid
+}
+
+legend right
+  | Color | Rol |
+  |<#fde8cc>| LLM: propone o redacta, nunca decide |
+  |<#d6f5e8>| Decide (determinista) |
+  |<#fde0e4>| Validación o respaldo |
+  |<#e3ecfb>| Dominio como dato |
+endlegend
+@enduml

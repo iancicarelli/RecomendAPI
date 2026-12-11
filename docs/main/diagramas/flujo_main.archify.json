@@ -1,0 +1,431 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "RecomendAPI (main): las reglas R1–R6 deciden, el LLM extrae y redacta, la persona confirma",
+    "locale": "es",
+    "quality_profile": "showcase",
+    "output": "docs/main/diagramas/flujo_main.html",
+    "repository": {
+      "url": "git@github.com:iancicarelli/RecomendAPI.git",
+      "link_mode": "local-only",
+      "revision": "0573bee1418fa1585739f6881959c90264349724"
+    },
+    "legend": {
+      "entries": {
+        "external": {
+          "label": "Persona"
+        },
+        "frontend": {
+          "label": "Interfaz web"
+        },
+        "cloud": {
+          "label": "LLM Gemini (propone o redacta)"
+        },
+        "backend": {
+          "label": "Reglas en Python (deciden)"
+        },
+        "security": {
+          "label": "Validación o respaldo"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "persona",
+      "label": "Persona mayor"
+    },
+    {
+      "id": "det",
+      "label": "Determinista: reglas R1–R6"
+    },
+    {
+      "id": "llm",
+      "label": "LLM Gemini: extrae y redacta"
+    },
+    {
+      "id": "checks",
+      "label": "Validación y respaldo",
+      "variant": "exception"
+    }
+  ],
+  "phases": [
+    {
+      "id": "perfil",
+      "label": "Perfil",
+      "fromCol": 0,
+      "toCol": 2
+    },
+    {
+      "id": "plan",
+      "label": "Plan",
+      "fromCol": 3,
+      "toCol": 3,
+      "variant": "emphasis"
+    },
+    {
+      "id": "hipotesis",
+      "label": "¿Qué pasaría si…?",
+      "fromCol": 4,
+      "toCol": 5,
+      "variant": "dashed"
+    }
+  ],
+  "mainPath": [
+    "persona",
+    "extract",
+    "valida",
+    "confirma",
+    "reglas",
+    "explain",
+    "fiel"
+  ],
+  "nodes": [
+    {
+      "id": "persona",
+      "lane": "persona",
+      "col": 0,
+      "type": "external",
+      "label": "Escribe o llena",
+      "sublabel": "texto libre o formulario",
+      "sources": [
+        {
+          "path": "static/index.html",
+          "line": 85,
+          "label": "texto libre"
+        },
+        {
+          "path": "static/index.html",
+          "line": 94,
+          "label": "formulario"
+        }
+      ]
+    },
+    {
+      "id": "extract",
+      "lane": "llm",
+      "col": 1,
+      "type": "cloud",
+      "label": "extract_changes",
+      "sublabel": "propone campos del perfil",
+      "sources": [
+        {
+          "path": "app/llm.py",
+          "line": 107,
+          "end_line": 125,
+          "label": "extract_changes"
+        },
+        {
+          "path": "app/main.py",
+          "line": 85,
+          "label": "/api/extract"
+        }
+      ],
+      "explanation": "Gemini lee el texto y devuelve en JSON solo los campos que el texto menciona. El prompt tiene los campos del dominio escritos a mano. Nada se aplica todavía: /api/extract solo propone."
+    },
+    {
+      "id": "valida",
+      "lane": "checks",
+      "col": 2,
+      "type": "security",
+      "label": "validate_fields",
+      "sublabel": "pydantic descarta lo inválido",
+      "sources": [
+        {
+          "path": "app/models.py",
+          "line": 106,
+          "label": "validate_fields"
+        }
+      ]
+    },
+    {
+      "id": "confirma",
+      "lane": "persona",
+      "col": 2,
+      "type": "frontend",
+      "label": "Confirma",
+      "sublabel": "acepta, edita o descarta",
+      "sources": [
+        {
+          "path": "static/index.html",
+          "line": 242,
+          "label": "proposalBox"
+        }
+      ]
+    },
+    {
+      "id": "reglas",
+      "lane": "det",
+      "col": 3,
+      "type": "backend",
+      "label": "Reglas R1–R6",
+      "sublabel": "build_plan: plan + traza + hash",
+      "sources": [
+        {
+          "path": "app/rules.py",
+          "line": 107,
+          "label": "build_plan"
+        },
+        {
+          "path": "app/main.py",
+          "line": 75,
+          "label": "/api/plan"
+        }
+      ],
+      "explanation": "Función pura en Python. R1 bloquea por contraindicación; R2 da el pasaporte por SPPB o marcha; R3 suma el riesgo de caídas; R4–R6 arman minutos, sesiones y ejercicios. Mismo perfil, mismo plan_hash."
+    },
+    {
+      "id": "explain",
+      "lane": "llm",
+      "col": 3,
+      "type": "cloud",
+      "label": "explain",
+      "sublabel": "redacta el plan",
+      "sources": [
+        {
+          "path": "app/llm.py",
+          "line": 259,
+          "label": "explain"
+        },
+        {
+          "path": "app/main.py",
+          "line": 105,
+          "label": "/api/explain"
+        }
+      ]
+    },
+    {
+      "id": "fiel",
+      "lane": "checks",
+      "col": 3,
+      "type": "security",
+      "label": "is_faithful",
+      "sublabel": "si falla: plantilla",
+      "sources": [
+        {
+          "path": "app/llm.py",
+          "line": 154,
+          "label": "is_faithful"
+        },
+        {
+          "path": "app/llm.py",
+          "line": 237,
+          "label": "template_explanation"
+        }
+      ],
+      "explanation": "Rechaza el texto si nombra ejercicios del catálogo que no están en el resultado o números que no aparecen en él. Entonces se usa una plantilla determinista. La respuesta indica la fuente: llm o plantilla."
+    },
+    {
+      "id": "pregunta",
+      "lane": "persona",
+      "col": 4,
+      "type": "external",
+      "label": "¿Y si…?",
+      "sublabel": "botón o texto libre",
+      "sources": [
+        {
+          "path": "static/index.html",
+          "line": 129,
+          "label": "¿Qué pasaría si…?"
+        }
+      ]
+    },
+    {
+      "id": "extract_h",
+      "lane": "llm",
+      "col": 4,
+      "type": "cloud",
+      "label": "extract_changes",
+      "sublabel": "propone los cambios",
+      "sources": [
+        {
+          "path": "app/llm.py",
+          "line": 107,
+          "label": "extract_changes"
+        }
+      ]
+    },
+    {
+      "id": "confirma_h",
+      "lane": "persona",
+      "col": 5,
+      "type": "frontend",
+      "label": "Confirma los cambios",
+      "sublabel": "simular estos cambios",
+      "sources": [
+        {
+          "path": "static/index.html",
+          "line": 272,
+          "label": "runWhatIf"
+        }
+      ]
+    },
+    {
+      "id": "reglas_h",
+      "lane": "det",
+      "col": 5,
+      "type": "backend",
+      "label": "Mismas reglas",
+      "sublabel": "copia del perfil + diff",
+      "sources": [
+        {
+          "path": "app/counterfactual.py",
+          "line": 45,
+          "label": "what_if"
+        },
+        {
+          "path": "app/counterfactual.py",
+          "line": 27,
+          "label": "diff_plans"
+        },
+        {
+          "path": "app/main.py",
+          "line": 80,
+          "label": "/api/whatif"
+        }
+      ]
+    },
+    {
+      "id": "explain_h",
+      "lane": "llm",
+      "col": 5,
+      "type": "cloud",
+      "label": "explain",
+      "sublabel": "redacta antes y después",
+      "sources": [
+        {
+          "path": "app/llm.py",
+          "line": 259,
+          "label": "explain"
+        }
+      ]
+    },
+    {
+      "id": "fiel_h",
+      "lane": "checks",
+      "col": 5,
+      "type": "security",
+      "label": "is_faithful",
+      "sublabel": "si falla: plantilla",
+      "sources": [
+        {
+          "path": "app/llm.py",
+          "line": 154,
+          "label": "is_faithful"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-texto",
+      "from": "persona",
+      "to": "extract",
+      "label": "texto libre",
+      "variant": "default"
+    },
+    {
+      "id": "e-json",
+      "from": "extract",
+      "to": "valida",
+      "label": "JSON",
+      "variant": "security"
+    },
+    {
+      "id": "e-propone",
+      "from": "valida",
+      "to": "confirma",
+      "label": "cambios propuestos",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-form",
+      "from": "persona",
+      "to": "confirma",
+      "label": "formulario",
+      "variant": "default"
+    },
+    {
+      "id": "e-perfil",
+      "from": "confirma",
+      "to": "reglas",
+      "label": "perfil confirmado",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-redacta",
+      "from": "reglas",
+      "to": "explain",
+      "label": "resultado",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-revisa",
+      "from": "explain",
+      "to": "fiel",
+      "label": "texto",
+      "variant": "security"
+    },
+    {
+      "id": "e-htexto",
+      "from": "pregunta",
+      "to": "extract_h",
+      "label": "texto libre",
+      "variant": "default"
+    },
+    {
+      "id": "e-hpropone",
+      "from": "extract_h",
+      "to": "confirma_h",
+      "label": "cambios propuestos",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-hboton",
+      "from": "pregunta",
+      "to": "confirma_h",
+      "label": "botón",
+      "variant": "default"
+    },
+    {
+      "id": "e-hrecalcula",
+      "from": "confirma_h",
+      "to": "reglas_h",
+      "label": "cambios confirmados",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-hredacta",
+      "from": "reglas_h",
+      "to": "explain_h",
+      "label": "antes y después",
+      "variant": "default"
+    },
+    {
+      "id": "e-hrevisa",
+      "from": "explain_h",
+      "to": "fiel_h",
+      "label": "texto",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Quién decide",
+      "items": [
+        "Las reglas R1–R6, escritas en Python (app/rules.py)",
+        "El servidor recalcula en /api/explain: el cliente no puede inyectar un resultado"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Cómo se contiene al LLM",
+      "items": [
+        "pydantic valida cada campo y la persona confirma",
+        "Toda explicación pasa por is_faithful; sin clave, plantilla"
+      ]
+    }
+  ]
+}

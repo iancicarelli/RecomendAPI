@@ -1,0 +1,16 @@
+@startuml c4_1_contexto_main
+!include <C4/C4_Context>
+
+title RecomendAPI (main) — Nivel 1: contexto
+
+Person(persona, "Persona mayor o cuidador", "Llena un formulario o describe su situación con texto. Confirma lo que propone el sistema. Usa solo datos ficticios.")
+
+System(recomendapi, "RecomendAPI", "Recomienda un pasaporte Vivifrail y un plan semanal. Las reglas R1–R6 en Python deciden; el LLM extrae datos del texto y redacta la explicación.")
+
+System_Ext(gemini, "Google Gemini", "Único proveedor LLM. Opcional: sin clave, la extracción queda vacía y la explicación usa una plantilla.")
+
+Rel(persona, recomendapi, "Llena el perfil, confirma y pregunta «¿y si…?»", "HTTP, navegador")
+Rel(recomendapi, gemini, "Extrae campos y redacta (no decide)", "HTTPS, google-genai")
+
+SHOW_LEGEND()
+@enduml

@@ -1,0 +1,35 @@
+@startuml c4_3_componentes_main
+!include <C4/C4_Component>
+
+title RecomendAPI (main) — Nivel 3: componentes de la API
+
+AddElementTag("llm", $bgColor="#b85c00", $borderColor="#7a3d00", $legendText="usa el LLM")
+
+Container(ui, "Interfaz web", "static/index.html")
+System_Ext(gemini, "Google Gemini", "google-genai")
+
+Container_Boundary(api, "API (app/)") {
+  Component(main, "main", "FastAPI", "Rutas y errores 422. /api/explain recalcula con las reglas antes de explicar.")
+  Component(models, "models", "pydantic v2", "Profile, contraindicaciones, etiquetas y validate_fields.")
+  Component(rules, "rules", "Python", "build_plan: reglas R1–R6, traza y plan_hash. Función pura.")
+  Component(catalog, "catalog", "Python", "21 ejercicios ilustrativos, en código.")
+  Component(counterfactual, "counterfactual", "Python", "what_if: copia del perfil, mismas reglas y diff_plans.")
+  Component(llm, "llm", "Python + google-genai", "extract_changes, explain, is_faithful y plantillas. Prompts con el dominio escrito a mano.", $tags="llm")
+}
+
+Rel(ui, main, "JSON/HTTP")
+Rel(main, rules, "build_plan")
+Rel(main, counterfactual, "what_if")
+Rel(main, llm, "extract_changes, explain")
+Rel(main, models, "Profile")
+Rel(main, catalog, "etiquetas y aviso")
+Rel(counterfactual, rules, "build_plan con cambios")
+Rel(counterfactual, models, "validate_fields")
+Rel(rules, catalog, "pool de ejercicios")
+Rel(rules, models, "Profile, contraindicaciones")
+Rel(llm, models, "validate_fields, etiquetas")
+Rel(llm, catalog, "is_faithful revisa ejercicios")
+Rel(llm, gemini, "HTTPS")
+
+SHOW_LEGEND()
+@enduml

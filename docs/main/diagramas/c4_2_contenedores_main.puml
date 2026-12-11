@@ -1,0 +1,20 @@
+@startuml c4_2_contenedores_main
+!include <C4/C4_Container>
+
+title RecomendAPI (main) — Nivel 2: contenedores
+
+Person(persona, "Persona mayor o cuidador")
+
+System_Boundary(sys, "RecomendAPI") {
+  Container(ui, "Interfaz web", "HTML + JS (static/index.html)", "Texto libre, formulario del perfil, plan semanal y «¿qué pasaría si…?» con botones o texto. Letra grande.")
+  Container(api, "API", "Python, FastAPI (app/)", "Sin estado. Reglas, catálogo y prompts están en el código. Recalcula el resultado antes de explicarlo.")
+}
+
+System_Ext(gemini, "Google Gemini", "gemini-3.1-flash-lite, temperatura 0")
+
+Rel(persona, ui, "Escribe, llena y confirma")
+Rel(ui, api, "/api/meta, plan, whatif, extract, explain", "JSON/HTTP")
+Rel(api, gemini, "Extrae y redacta", "HTTPS, sin reintentos")
+
+SHOW_LEGEND()
+@enduml

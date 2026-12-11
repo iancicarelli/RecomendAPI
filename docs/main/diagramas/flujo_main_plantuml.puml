@@ -1,0 +1,55 @@
+@startuml flujo_main_plantuml
+' Fuente PlantUML equivalente al diagrama de archify (flujo_main.html).
+title RecomendAPI (main): las reglas R1–R6 deciden, el LLM extrae y redacta, la persona confirma
+
+|Persona mayor|
+start
+if (¿Describe su situación con texto?) then (sí)
+  |LLM Gemini|
+  :extract_changes propone campos
+  (app/llm.py, /api/extract);
+  |Validación y respaldo|
+  :validate_fields descarta
+  lo inválido (pydantic);
+  |Persona mayor|
+  :Revisa los cambios propuestos;
+else (no)
+endif
+:Llena o edita el formulario y confirma;
+|Reglas R1–R6|
+:build_plan(profile)
+plan + traza + plan_hash
+(app/rules.py);
+|LLM Gemini|
+:explain redacta el plan
+(/api/explain recalcula antes);
+|Validación y respaldo|
+if (is_faithful: ¿solo ejercicios y números del resultado?) then (sí)
+  :Se muestra el texto del LLM;
+else (no)
+  :Se muestra la plantilla;
+endif
+
+|Persona mayor|
+:Pregunta «¿y si…?» (botón o texto);
+if (¿Con texto?) then (sí)
+  |LLM Gemini|
+  :extract_changes propone cambios;
+  |Persona mayor|
+  :Confirma «Simular estos cambios»;
+else (botón)
+endif
+|Reglas R1–R6|
+:what_if: copia del perfil,
+mismas reglas, diff_plans
+(app/counterfactual.py);
+|LLM Gemini|
+:explain redacta antes y después;
+|Validación y respaldo|
+if (is_faithful) then (sí)
+  :Se muestra el texto del LLM;
+else (no)
+  :Se muestra la plantilla;
+endif
+stop
+@enduml
